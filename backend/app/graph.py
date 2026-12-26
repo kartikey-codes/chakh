@@ -106,7 +106,7 @@ def suggest(
         if (max_price and dish.price > max_price) or (max_spice is not None and dish.spice_level > max_spice):
             continue
         out = dish_out(dish, user, avoid)
-        if out.orderable:
+        if out.orderable and not out.warning:  # never suggest a dish that needs a warning
             r = dish.restaurant
             best[kind] = Suggestion(
                 **out.model_dump(), restaurant_id=r.id, restaurant_name=r.name, because=ranked[kind][1]

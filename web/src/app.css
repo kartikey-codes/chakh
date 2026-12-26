@@ -16,6 +16,7 @@ svg { flex: none; display: block; }
 .grow { flex: 1; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .error { color: var(--blocked); }
+.warning { color: var(--egg); margin-top: 4px; }
 
 /* ---------- controls ---------- */
 .primary, .secondary { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 8px 16px; border-radius: var(--round-large); font-weight: 700; font-size: 18px; }

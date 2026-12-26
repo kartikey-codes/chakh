@@ -94,6 +94,9 @@ class DishOut(BaseModel):
     unconfirmed: list[str] = Field(
         [], description="Allergens it may contain though the label doesn't say, and why. Tell anyone who asks"
     )
+    warning: str | None = Field(
+        None, description="Something this user avoids may be in it. Tell them, and let them decide, before adding it"
+    )
     rating: float
     eta_minutes: int | None = Field(description="Prep plus travel time; null if it can't be delivered to this user")
     orderable: bool
@@ -165,6 +168,7 @@ class CartLine(BaseModel):
     quantity: int
     line_total: int
     problem: str | None = Field(None, description="Set if this item can no longer be ordered")
+    warning: str | None = Field(None, description="Tell the user this before they say yes")
 
 
 class TasteTest(BaseModel):
@@ -230,6 +234,7 @@ class OrderOut(BaseModel):
 class PlaceOut(BaseModel):
     status: Literal["placed", "needs_reconfirmation"]
     message: str
+    order_id: str | None = Field(None, description="For track_order and cancel_order. Only once the order is placed")
     order: OrderOut | None = None
     confirmation_id: str | None = Field(None, description="A new id, only for needs_reconfirmation")
     expires_at: datetime | None = None

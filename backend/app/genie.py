@@ -44,6 +44,7 @@ from .agent import (
     is_too_vague,
     is_yes,
     language_note,
+    missing_warnings,
     now_waiting_for,
     placed_text,
     reported,
@@ -54,7 +55,7 @@ from .config import settings
 from .llm import LLMError
 from .model import ChatModel, to_wire
 from .prompts import get_prompt
-from .rules import normalise_allergens
+from .rules import allergens_asked_for, normalise_allergens
 from .tracing import TurnTrace
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ class Turn:
     text: str = ""
     tools: list[dict] = field(default_factory=list)
     waiting_for: dict | None = None
+    warnings: list[str] = field(default_factory=list)  # from the open preview
     llm_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -170,6 +172,8 @@ async def read(state: State, runtime: Runtime[Job]) -> dict:
     known, said = set().union(*knowledge.current().allergen_words.values()), job.message.lower()
     # A model can imagine an allergy, so one we know nothing about must at least be a word the person used.
     avoid = {a for a in normalise_allergens(found.avoid) if a in known or a.replace("_", " ") in said}
+    # A model once read "something with peanuts" as an allergy to them.
+    avoid -= set(allergens_asked_for(job.message))
     new_avoid = avoid - set(job.limits["avoid"])
     limit, before = found.max_total, job.limits["max_total"]
     new_limit = limit if limit and limit > 0 and (before is None or limit < before) else None
@@ -272,7 +276,7 @@ class HouseRules(AgentMiddleware):
 
     async def run_tool(self, request: ToolCallRequest, handler: Callable) -> ToolMessage:
         call = request.tool_call
-        args = with_limits(call["name"], call["args"], self.job.limits)
+        args = with_limits(call["name"], call["args"], self.job.limits, self.job.message)
         refusal = blocked_by_gate(call["name"], args, self.waiting_for, self.job.message)
         if request.tool is None and not refusal:
             refusal = f"There is no tool named {call['name']}."
@@ -368,6 +372,9 @@ async def check(state: State, runtime: Runtime[Job]) -> dict:
     # Labels can't support "gluten-free", and the prompt alone doesn't stop the model from writing it.
     if claims_free_of_allergen(turn.text):
         add(f"\n\n{LABEL_NOTE}")
+    # Nobody should say yes to a dish without seeing its warning, so code adds what the model left out.
+    if turn.waiting_for and turn.text and (left_out := missing_warnings(turn.warnings, turn.text)):
+        add("\n\nBefore you say yes: " + " ".join(left_out))
     # The user must always learn that an order was placed, whatever the model chose to talk about.
     if placed and turn.text and not reported(placed, turn.text):
         add("\n\n" + placed_text(placed))
@@ -419,6 +426,8 @@ async def use_tool(
         span.update(output=job.trace.clean(result), level="DEFAULT" if ok else "WARNING")
     if ok:
         job.turn.waiting_for = now_waiting_for(name, result, job.turn.waiting_for)
+        if name == "preview_order":
+            job.turn.warnings = [line["warning"] for line in result["cart"]["items"] if line.get("warning")]
     job.turn.tools.append({"name": name, "args": args, "ok": ok})
     job.show({"type": "tool_result", "id": call_id, "name": name, "ok": ok, "result": result})
     return ok, result

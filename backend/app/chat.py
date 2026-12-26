@@ -2,7 +2,7 @@
 
 import logging
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
@@ -17,6 +17,7 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from . import accounts, ordering
 from .api import Db, Me, stream
@@ -176,28 +177,41 @@ def load(user_id: int, message: str) -> tuple[list[dict], dict | None, dict, str
         return history[-HISTORY_FOR_MODEL:], waiting_for, limits, notes, token, chat_id, user.address
 
 
-def remember_limits(user_id: int, limits: dict) -> None:
-    """Keep what a model read in the message just saved, in the chat and on the cart."""
+def change_chat(user_id: int, change: Callable[[Chat], None]) -> None:
+    """Does nothing if the chat is gone: "New chat" may be pressed, in another tab too, while Genie is replying."""
     with SessionLocal() as db:
         chat = db.get(Chat, user_id)
-        if chat and chat.messages:
-            chat.messages = [*chat.messages[:-1], {**chat.messages[-1], "limits": limits}]
+        if chat is None or not chat.messages:
+            return
+        change(chat)
+        try:
+            db.commit()
+        except StaleDataError:  # it was cleared after we read it
+            db.rollback()
+
+
+def remember_limits(user_id: int, limits: dict) -> None:
+    """Keep what a model read in the message just saved, on the cart and in the chat."""
+    with SessionLocal() as db:
         ordering.avoid_from_now_on(db, db.get_one(User, user_id), limits["avoid"])
         db.commit()
+
+    def change(chat: Chat) -> None:
+        chat.messages = [*chat.messages[:-1], {**chat.messages[-1], "limits": limits}]
+
+    change_chat(user_id, change)
 
 
 def save(user_id: int, turn: Turn, limits: dict, trace_id: str | None) -> None:
     if any(t["name"] == "place_order" and t["ok"] for t in turn.tools) and not turn.waiting_for:
         limits = {**limits, "max_total": None}  # that limit was for the order just placed
-    with SessionLocal() as db:
-        chat = db.get(Chat, user_id)
-        if chat is None:  # the user cleared the chat while Genie was replying
-            return
-        reply = {"role": "assistant", "text": turn.text, "tools": turn.tools, "limits": limits, "trace_id": trace_id}
-        reply["chat_id"] = chat.messages[-1].get("chat_id") if chat.messages else None
-        chat.messages = [*chat.messages, reply][-KEEP_MESSAGES:]
+    reply = {"role": "assistant", "text": turn.text, "tools": turn.tools, "limits": limits, "trace_id": trace_id}
+
+    def change(chat: Chat) -> None:
+        chat.messages = [*chat.messages, {**reply, "chat_id": chat.messages[-1].get("chat_id")}][-KEEP_MESSAGES:]
         chat.waiting_for = turn.waiting_for
-        db.commit()
+
+    change_chat(user_id, change)
 
 
 def forget_token(token: str) -> None:

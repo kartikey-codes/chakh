@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { Plate } from "../plates";
 import { buzz, useStore } from "../store";
 import type { Preview } from "../types";
-import { AddButton, Header, Tick, rupees } from "../ui";
+import { AddButton, Header, Tick, Warning, rupees } from "../ui";
 
 /** The bar that follows the cart around on phones. */
 export function CartBar({ docked }: { docked?: boolean }) {
@@ -123,6 +123,7 @@ export function OrderPanel({ start = false }: { start?: boolean }) {
             <div className="name">{i.name}</div>
             <div className="small muted">{i.quantity > 1 ? `${rupees(i.price)} each, ${rupees(i.line_total)}` : rupees(i.price)}</div>
             {i.problem && <div className="small error">{i.problem}</div>}
+            <Warning text={i.warning} />
           </div>
           <AddButton dishId={i.dish_id} name={i.name} />
         </div>

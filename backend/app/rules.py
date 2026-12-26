@@ -55,12 +55,6 @@ def dish_problem(dish: Dish, diet: str, avoid: list[str]) -> tuple[str, str] | N
             allergen not in facts.labelled_allergens and re.search(rf"\b{re.escape(allergen)}", dish.name.lower())
         ):
             return f"allergen:{allergen}", f"{dish.name} contains {allergen.replace('_', ' ')}, which must be avoided."
-        for doubt in facts.doubts(dish.name, dish.allergens):
-            if doubt.allergen == allergen:
-                return f"unconfirmed:{allergen}", (
-                    f"{dish.name} is not labelled with {allergen.replace('_', ' ')}, but {doubt.because}. "
-                    "The restaurant has not confirmed either way, so it is not offered to someone avoiding it."
-                )
     if diet in ("veg", "jain") and dish.veg_type != "veg":
         return "diet", f"{dish.name} is {dish.veg_type}, which does not fit a {diet} diet."
     if diet == "jain" and not dish.jain_friendly:
@@ -68,6 +62,20 @@ def dish_problem(dish: Dish, diet: str, avoid: list[str]) -> tuple[str, str] | N
     if diet == "eggetarian" and dish.veg_type == "nonveg":
         return "diet", f"{dish.name} is nonveg, which does not fit an eggetarian diet."
     return None
+
+
+def dish_warning(dish: Dish, avoid: list[str]) -> str | None:
+    """What this person must be told before choosing a dish whose label may leave out something they avoid.
+
+    It is their decision, so this doesn't stop the order. A labelled allergen does: see dish_problem.
+    """
+    because = {d.allergen: d.because for d in knowledge.current().doubts(dish.name, dish.allergens)}
+    found = [f"{a.replace('_', ' ')}: {because[a]}" for a in avoid if a in because]
+    if not found:
+        return None
+    return (
+        f"{dish.name} may contain {'; and '.join(found)}. The label doesn't say, and the restaurant hasn't confirmed."
+    )
 
 
 def taste_test(names_and_labels: list[tuple[str, list[str]]], avoid: list[str]) -> list[dict]:
@@ -155,6 +163,24 @@ def allergens_said(text: str) -> list[str]:
     if "eggless" in text:
         found.append("egg")
     return normalise_allergens(found)
+
+
+# Every word that may surround a food in a plain request for it. Any other word ("hates", "without", "allergic") means
+# the message isn't one, so a real allergy is never thrown away here.
+_REQUEST = (
+    r"(?:no (?=i |we |give |get |show ))?(?:(?:ok|okay|then|thne|thn|now|but|please|pls|hi|genie) )*"
+    r"(?:(?:i|we) (?:really )?(?:want|need|would like)|give (?:me|us)|get (?:me|us)|show (?:me|us)|"
+    r"order(?: (?:me|us))?|something|anything)"
+    r"(?: (?:to|eat|have|order|something|anything|some|a|an|the|dish|dishes|food|with|in it|and|please|pls))*"
+)
+
+
+def allergens_asked_for(text: str) -> list[str]:
+    """Allergens a message plainly asks to eat: 'no, I need something with peanuts' -> ['peanut']."""
+    words = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+    foods = "|".join(sorted(map(re.escape, knowledge.current().allergen_words), key=len, reverse=True))
+    asked = re.fullmatch(rf"{_REQUEST} ({foods})s?(?: (?:in it|please|pls|now))*", words)
+    return normalise_allergens([asked[1]]) if asked else []
 
 
 def limit_said(text: str) -> int | None:

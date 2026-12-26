@@ -4,7 +4,7 @@ import { api, ApiError } from "../api";
 import { Plate } from "../plates";
 import { buzz, useStore } from "../store";
 import type { Dish, Group, GroupLine, GroupPerson, Menu, Preview, Profile } from "../types";
-import { dietLine, DishRow, FoodRules, Header, rupees, Stepper, Tick } from "../ui";
+import { dietLine, DishRow, FoodRules, Header, rupees, Stepper, Tick, Warning } from "../ui";
 import { useSecondsLeft } from "./Order";
 import { HEADLINES } from "./Orders";
 
@@ -230,6 +230,7 @@ function Person({ person, me, placed, children }: { person: GroupPerson; me: boo
         <div className="name">{me ? `${person.name} (you)` : person.name}</div>
         <div className="small muted">{person.items.length ? person.items.map((i) => `${i.quantity} × ${i.name}`).join(", ") : "Nothing yet"}</div>
         {person.items.map((i) => i.problem && <div key={i.dish_id} className="small error">{i.problem}</div>)}
+        {person.items.map((i) => !i.problem && <Warning key={i.dish_id} text={i.warning} />)}
         {children}
       </div>
       <div style={{ textAlign: "right" }}>

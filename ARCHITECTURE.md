@@ -133,7 +133,7 @@ rule is checked outside the model.
 | --- | --- |
 | Allergen in a dish | Checked in search, on adding, at preview and when placing. Everyday words are mapped: "nuts" blocks peanut and tree nut |
 | Allergen the data doesn't tag, such as fish | Blocked by dish name, with a warning that restaurants don't label it |
-| Label that is missing, such as gluten in Bhel Puri | Treated as unconfirmed, not as safe. See below |
+| Label that is missing, such as gluten in Bhel Puri | A warning with the reason, at every step before the yes. See below |
 | Allergy mentioned only in chat | Genie's code reads it from the user's words and adds it to every tool call and to the cart. It lasts until a new chat. Other assistants pass `avoid_allergens`, which stays on the cart until that order is done |
 | Limit mentioned only in chat, "under ₹300" | Read by code in the same way, for that order. A new limit cancels an open preview |
 | Wrong diet | Same four checks |
@@ -158,7 +158,7 @@ either "none" or "nobody wrote it down". We don't pick one. Each dish has one of
 | Answer | Based on | For someone avoiding it |
 | --- | --- | --- |
 | Labelled | The restaurant | Blocked, `allergen:gluten` |
-| Unconfirmed | Two linked facts in the graph, with a source | Blocked, `unconfirmed:gluten`, with the reason |
+| Unconfirmed | Two linked facts in the graph, with a source | Allowed, with a warning and the reason before the yes |
 | Not listed | No label and no known reason to doubt it | Allowed, but never described as "free of" it |
 
 The reason is a path anyone can check:
@@ -171,9 +171,16 @@ Chilli Paneer -often_has-> soy sauce -usually_contains-> gluten   (source: Coeli
 The soy sauce link isn't typed in per dish. It is drawn for any dish from a Chinese kitchen that the restaurant itself
 labels with soy. In this dataset, five kinds of dish are unconfirmed for gluten.
 
-A doubt can only add caution. It can't remove a label, and no tool accepts "I'll take the risk", because an assistant
-could send that without asking. **The cost:** people avoiding gluten see fewer Chinese dishes, some of which may be
-fine. The proper fix is an answer from the restaurant, which this project has no way to get.
+A doubt can only add caution. It can't remove a label. At first it also blocked the dish, which took a choice away from people over
+something we don't know. Now it is a warning, and the person decides:
+
+- The warning is in search, the menu, the cart and the preview. Dishes with one come last and are never suggested.
+- It is part of what the confirmation id covers. An allergy mentioned after the preview needs a new preview.
+- If Genie's model leaves the warning out before asking for the yes, code adds it.
+- A shared dish in a group stays blocked, because nobody can accept a risk for someone else.
+
+**The cost:** another assistant is told to repeat the warning, but the server can't check that it did. A labelled allergen is
+different: it is always refused, and no tool accepts "I'll take the risk".
 
 Genie is told never to say "gluten-free", and still did in two replies of an eval run that scored 40 of 40. So code
 looks for such claims and adds a correction under them.
@@ -249,7 +256,7 @@ tools. It answers in a fixed schema. What it says is not trusted:
 - Rejected facts are kept, so they can't be proposed again.
 
 In its first local runs it found that "dahi" was missing from our dairy words, and that Rogan Josh, usually made with yogurt, has
-no dairy on its label. **The cost:** a wrong caution hides a dish until a person rejects it.
+no dairy on its label. **The cost:** a wrong caution shows a needless warning until a person rejects it.
 
 ## Watching and improving
 

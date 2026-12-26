@@ -149,7 +149,13 @@ def test_a_missing_label_counts_in_a_group_too(base_url, new_user):
     host = new_user(city=city)
     code = host.post("/api/groups", json={"restaurant_id": bhel.restaurant_id}).json()["code"]
     asha = Friend(base_url, code, "Asha", allergens=["gluten"])
-    assert asha.add(bhel.id).json()["code"] == "unconfirmed:gluten"
+    offered = next(d for d in asha.web.get("/menu").json()["dishes"] if d["dish_id"] == bhel.id)
+    assert offered["orderable"] and "may contain gluten" in offered["warning"]
+    assert asha.add(bhel.id).status_code == 200  # her own choice, made after the warning
+    assert "may contain gluten" in asha.see()["members"][1]["items"][0]["warning"]
+    assert "gluten" not in json.dumps(host.get(f"/api/groups/{code}").json()["members"])  # and private
+    refused = host_add(host, code, bhel, shared=True).json()  # but nobody can accept it for her
+    assert refused["code"] == "not_safe_for_all" and "gluten" not in refused["message"]
     host_add(host, code, bhel)
     assert "may contain gluten" in asha.see()["me"]["not_for_you"][0]
 

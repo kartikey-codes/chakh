@@ -1,9 +1,13 @@
 """The reading step: a model's understanding of a request may only ever make the rules stricter."""
 
 import pytest
+from sqlalchemy import select
 
 from app.agent import OFF_TOPIC, OFF_TOPIC_HINGLISH
+from app.chat import change_chat
 from app.config import settings
+from app.db import SessionLocal
+from app.models import Chat, Dish
 from tests.fake_model import call
 from tests.test_agent import results, say
 
@@ -138,3 +142,66 @@ def test_a_real_request_is_never_turned_away(new_user, model):
     for message in ("where is my order", "solve 3*9 and get me a dosa"):
         assert OFF_TOPIC not in str(say(user, message))
     assert len(model.requests) == 4
+
+
+def bhel_puri() -> tuple[str, str]:
+    with SessionLocal() as db:
+        dish = db.query(Dish).filter(Dish.name.like("Bhel Puri%"), Dish.restaurant.has(is_open=True)).first()
+        return dish.id, dish.restaurant.city
+
+
+@pytest.mark.parametrize("reply, added", [("Shall I place it?", True), ("It may contain gluten. Shall I?", False)])
+def test_code_adds_a_warning_the_model_left_out(new_user, model, reply, added):
+    dish, city = bhel_puri()
+    model.script = [form(), [call("add_to_cart", dish_id=dish)], [call("preview_order")], reply]
+    text = "".join(
+        e["text"] for e in say(new_user(city=city, allergens=["gluten"]), "bhel puri") if e["type"] == "text"
+    )
+    assert ("Before you say yes" in text) == added and "may contain gluten" in text
+
+
+def test_an_allergy_mentioned_after_the_preview_needs_a_new_one(new_user):
+    dish, city = bhel_puri()
+    user = new_user(city=city)
+    user.put("/api/cart/items", json={"dish_id": dish, "quantity": 1})
+    seal = user.post("/api/orders/preview", json={}).json()["confirmation_id"]
+    user.put("/api/cart/items", json={"dish_id": dish, "quantity": 1, "avoid_allergens": ["gluten"]})
+    assert user.post("/api/orders", json={"confirmation_id": seal}).json()["code"] == "order_changed"
+    preview = user.post("/api/orders/preview", json={}).json()
+    assert "may contain gluten" in preview["message"]
+    assert user.post("/api/orders", json={"confirmation_id": preview["confirmation_id"]}).json()["status"] == "placed"
+
+
+def test_a_chat_cleared_while_its_reply_is_saved_does_not_break_the_reply(new_user, model):
+    """On the live site this ended the reply with "Something went wrong"."""
+    user = new_user()
+    model.script = [form(), "Hi, what would you like?"]
+    say(user, "hello")
+    with SessionLocal() as db:
+        user_id = max(db.scalars(select(Chat.user_id)))
+
+    def clear_just_before_the_write(chat: Chat) -> None:
+        chat.messages = [*chat.messages, {"role": "assistant", "text": "late"}]
+        assert user.delete("/api/chat").status_code == 204
+
+    change_chat(user_id, clear_just_before_the_write)
+    assert user.get("/api/chat").json() == []
+
+
+def test_asking_for_a_food_is_never_saved_as_an_allergy_to_it(new_user, model):
+    """This happened on the live site: every peanut dish was then hidden for the rest of the chat."""
+    user = new_user()
+    search = [call("search_restaurants", query="peanut", avoid_allergens=["peanuts"])]
+    model.script = [form(avoid=["peanuts"]), search, "Here you go."]
+    found = results(say(user, "no, I need something with peanuts"))["search_restaurants"]["result"]
+    assert found["restaurants"] and not found["hidden_unsafe"]
+    assert "avoid peanut" not in notes(model.requests[1])
+    # An allergy said earlier in the chat, or in the profile, is not affected by asking.
+    model.script = [form(avoid=["peanuts"]), "Noted.", form(), search, "Sorry."]
+    say(user, "peanuts make my throat swell")
+    found = results(say(user, "something with peanuts"))["search_restaurants"]["result"]
+    assert found["restaurants"] == []
+    allergic = new_user(allergens=["peanut"])
+    model.script = [form(avoid=["peanuts"]), [call("search_restaurants", query="peanut")], "Sorry."]
+    found = results(say(allergic, "I need something with peanuts"))["search_restaurants"]["result"]
+    assert found["restaurants"] == []

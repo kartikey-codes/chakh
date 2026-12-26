@@ -172,7 +172,9 @@ def test_confirmation_expires(new_user):
 
 def test_lifecycle_follows_the_clock(new_user):
     user = new_user()
-    order_id = order(user)["order"]["order_id"]
+    placed = order(user)
+    order_id = placed["order_id"]  # at the top level, where a script looks first
+    assert order_id == placed["order"]["order_id"]
     assert user.get("/api/cart").json()["items"] == []
     for seconds, status in ((0, "PLACED"), (30, "ACCEPTED"), (130, "PREPARING"), (250, "OUT_FOR_DELIVERY")):
         age_order(order_id, seconds)

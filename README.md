@@ -30,18 +30,13 @@ that Claude, Cursor or any other MCP client can use to search, fill a cart and o
 
 **Web app:** https://chakh.onrender.com · **MCP server:** `https://chakh.onrender.com/mcp` · **API docs:** https://chakh.onrender.com/docs
 
-| Test login | Eats | City | Budget |
-| --- | --- | --- | --- |
-| `demo@example.com` | Vegetarian, no peanuts | Bengaluru | ₹500 |
-| `gluten@example.com` | Everything, no gluten | Pune | ₹800 |
-
-The password for both is `taste-and-seal-2026`. They are shared, so create your own account for a longer look.
+Create an account with your own diet, allergies and budget. It takes a minute and needs no real address.
 
 Open **Genie** and try these. Each step it takes is shown in the chat.
 
 | Say this | What to look for |
 | --- | --- |
-| "I want bhel puri", as `gluten@example.com` | The label doesn't mention gluten. Genie says it isn't known, and why |
+| "I want bhel puri", with a gluten allergy in your profile | The label doesn't mention gluten. Genie warns that it may contain some, says why, and lets you decide |
 | "something nice" | One question, no guessing |
 | "a dosa", then "ok what about desserts?" | "Ok" is not taken as a yes, and nothing is ordered |
 | "order dosa together with my friends" | A link. Open it in a private window to join as a friend, with no account |
@@ -132,8 +127,8 @@ Claude Desktop, in `claude_desktop_config.json` (needs Node):
 
 A refused call comes back as a tool error such as `[diet] Chettinad Chicken is nonveg, which does not fit a veg diet.`
 
-`allergen:gluten` means the restaurant labelled it. `unconfirmed:gluten` means the label doesn't say, but there is a
-sourced reason to doubt it. [ARCHITECTURE.md](ARCHITECTURE.md#when-a-label-is-missing) explains the difference.
+A dish labelled with an allergen the user avoids is refused, as `[allergen:gluten]`. If the label doesn't say, but there is a sourced
+reason to doubt it, the dish has a `warning` instead, repeated in the cart and the preview, and the user decides. [ARCHITECTURE.md](ARCHITECTURE.md#when-a-label-is-missing) explains the difference.
 
 ## Order together
 

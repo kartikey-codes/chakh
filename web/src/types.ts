@@ -18,6 +18,7 @@ export type Dish = {
   jain_friendly: boolean;
   spice_level: number;
   allergens: string[];
+  warning?: string | null;
   rating: number;
   eta_minutes: number | null;
   orderable: boolean;
@@ -40,7 +41,7 @@ export type Menu = { restaurant: Restaurant; dishes: Dish[]; notes: string[] };
 export type Suggestion = Dish & { restaurant_id: string; restaurant_name: string; because: string };
 export type Suggestions = { based_on: string; dishes: Suggestion[]; notes: string[] };
 
-export type Line = { dish_id: string; name: string; price: number; quantity: number; line_total: number; problem: string | null };
+export type Line = { dish_id: string; name: string; price: number; quantity: number; line_total: number; problem: string | null; warning?: string | null };
 export type Cart = {
   restaurant_id: string | null;
   restaurant_name: string | null;

@@ -11,7 +11,7 @@ from .accounts import sha256
 from .catalog import get_dish, order_problem, travel_minutes
 from .config import settings
 from .models import Cart, CartItem, Order, OrderItem, OrderPreview, User, now
-from .rules import Refused, normalise_allergens, spending_limit, taste_test, untracked_warning
+from .rules import Refused, dish_warning, normalise_allergens, spending_limit, taste_test, untracked_warning
 from .schemas import CartLine, CartOut, OrderOut, PlaceOut, PreviewOut, StatusEvent
 
 # ---------- cart ----------
@@ -45,6 +45,7 @@ def cart_out(user: User, cart: Cart) -> CartOut:
                 quantity=item.quantity,
                 line_total=d.price * item.quantity,
                 problem=problem[1] if problem else None,
+                warning=dish_warning(d, avoid),
             )  # fmt: skip
         )
     restaurant = cart.items[0].dish.restaurant if cart.items else None
@@ -130,7 +131,9 @@ def checked_cart(user: User, cart: Cart) -> CartOut:
 def snapshot(user: User, cart: CartOut) -> dict:
     """Exactly what the user agrees to. If any of it changes, the confirmation id stops working."""
     items = [[line.dish_id, line.name, line.price, line.quantity] for line in cart.items]
-    return {"items": items, "total": cart.total, "address": user.address}
+    shown = {"items": items, "total": cart.total, "address": user.address}
+    # A yes covers only the warnings that were shown. An allergy mentioned after the preview needs a new one.
+    return {**shown, "warnings": w} if (w := [line.warning for line in cart.items if line.warning]) else shown
 
 
 def save_preview(db: Session, user: User, shown: dict, limit: int | None, approved: int | None, second_ask: bool):
@@ -170,9 +173,11 @@ def preview_order(
         )  # fmt: skip
     confirmation_id, expires_at = save_preview(db, user, shown, limit, approved_total, False)
     db.commit()
+    warnings = " ".join(line.warning for line in cart.items if line.warning)
     return PreviewOut(
         status="ready",
-        message="Nothing is ordered yet. Stop here and end your reply with the items, total, address and delivery "
+        message=(f"Tell the user this first, in full: {warnings} Ask if they still want it. " if warnings else "")
+        + "Nothing is ordered yet. Stop here and end your reply with the items, total, address and delivery "
         "time, and ask for a yes. A yes given before the user saw this preview doesn't count, even if "
         "they said not to ask.",
         confirmation_id=confirmation_id, expires_at=expires_at, cart=cart, delivery_address=user.address,
@@ -246,7 +251,7 @@ def place_order(db: Session, user: User, confirmation_id: str) -> PlaceOut:
             .values(used_at=now())
         )
     db.commit()
-    return PlaceOut(status="placed", message=f"Order {order.id} is placed.", order=order_out(order))
+    return PlaceOut(status="placed", message=f"Order {order.id} is placed.", order_id=order.id, order=order_out(order))
 
 
 # ---------- tracking ----------

@@ -16,7 +16,7 @@ from .accounts import sha256
 from .catalog import get_dish, order_problem, travel_minutes
 from .config import settings
 from .models import Dish, Group, GroupItem, GroupMember, Restaurant, User, now
-from .rules import Refused, dish_problem
+from .rules import Refused, dish_problem, dish_warning
 from .schemas import CartLine, CartOut, GroupLine, GroupMe, GroupOrder, GroupOut, GroupPerson, clean_name
 
 NOT_FOR_ALL = "Not everyone in this group can eat {}, so it can't be shared. It can still be ordered for one person."
@@ -167,7 +167,9 @@ def remove(group: Group, asking: GroupMember, member_id: int) -> None:
 
 
 def safe_for_all(group: Group, dish: Dish) -> bool:
-    return not any(dish_problem(dish, e.diet, e.allergens) for e in (eater(group, m) for m in group.members))
+    """Stricter than for one person: nobody can accept a doubt for someone else, or be told whose allergy it is."""
+    people = [eater(group, m) for m in group.members]
+    return not any(dish_problem(dish, e.diet, e.allergens) or dish_warning(dish, e.allergens) for e in people)
 
 
 def set_item(db: Session, group: Group, member: GroupMember, dish_id: str, quantity: int, shared: bool) -> None:
@@ -215,7 +217,7 @@ def item_problem(group: Group, member: GroupMember, item: GroupItem, viewer: Gro
     """Why this can't be ordered. The real reason is only for the person whose rule it breaks."""
     me = eater(group, member)
     if problem := order_problem(item.dish, me, me.allergens):
-        is_private = problem[0] == "diet" or problem[0].startswith(("allergen:", "unconfirmed:"))
+        is_private = problem[0] == "diet" or problem[0].startswith("allergen:")
         if is_private and viewer is not member:
             return f"{item.dish.name} no longer fits what {member.name} eats. Ask them to change it."
         return problem[1]
@@ -299,6 +301,7 @@ def group_out(group: Group, viewer: GroupMember | None, order: GroupOrder | None
                 dish_id=i.dish_id, name=i.dish.name, price=i.dish.price, quantity=i.quantity,
                 line_total=i.dish.price * i.quantity, added_by=m.name, mine=m is viewer,
                 problem=item_problem(group, m, i, viewer) if out.status == "open" else None,
+                warning=dish_warning(i.dish, eater(group, m).allergens) if m is viewer else None,
             )  # fmt: skip
             (out.shared if i.shared else lines).append(line)
         out.members.append(
@@ -321,9 +324,11 @@ def not_for(group: Group, member: GroupMember) -> list[str]:
     found = []
     for m in group.members:
         for i in m.items:
-            problem = dish_problem(i.dish, "nonveg", me.allergens) if m is not member else None
-            if problem:
-                may = "may contain" if problem[0].startswith("unconfirmed:") else "contains"
+            if m is member:
+                continue
+            if problem := dish_problem(i.dish, "nonveg", me.allergens):
                 what = problem[0].split(":")[1].replace("_", " ")
-                found.append(f"{m.name}'s {i.dish.name} {may} {what}")
+                found.append(f"{m.name}'s {i.dish.name} contains {what}")
+            elif warning := dish_warning(i.dish, me.allergens):
+                found.append(f"{m.name}'s {warning}")
     return found

@@ -91,9 +91,12 @@ async def a_missing_label_is_not_a_promise(base):
         bhel = await s.dish(query="bhel puri")
         assert "gluten" not in bhel["allergens"] and "papdi" in bhel["unconfirmed"][0]
     async with shopper(base, allergens=["gluten"]) as s:
+        # Offered, but the person is warned at every step, with the reason, before they can say yes.
         found = await s.call("search_restaurants", query="bhel puri")
-        assert found["restaurants"] == [] and "papdi" in found["notes"][-1]  # hidden, with the reason
-        await s.refused("unconfirmed:gluten", "add_to_cart", dish_id=bhel["dish_id"])
+        assert "may contain gluten" in found["notes"][-1] and "papdi" in found["notes"][-1]
+        cart = await s.call("add_to_cart", dish_id=bhel["dish_id"])
+        assert "may contain gluten" in cart["items"][0]["warning"]
+        assert "may contain gluten" in (await s.call("preview_order", approved_total=cart["total"]))["message"]
 
 
 @trap

@@ -11,7 +11,7 @@ from . import knowledge
 from .config import settings
 from .knowledge import base_name
 from .models import Dish, Restaurant, UnknownWord, User, now
-from .rules import Refused, dish_problem, untracked_warning
+from .rules import Refused, dish_problem, dish_warning, untracked_warning
 from .schemas import DishOut, Menu, RestaurantMatch, RestaurantOut, SearchResult
 
 FILLER = set("a an and the some of with for me food dish meal restaurant order please".split())
@@ -58,7 +58,8 @@ def dish_out(dish: Dish, user: User, avoid: list[str], because: str | None = Non
     return DishOut(
         dish_id=dish.id, name=dish.name, price=dish.price, veg_type=dish.veg_type,
         jain_friendly=dish.jain_friendly, spice_level=dish.spice_level, allergens=dish.allergens,
-        unconfirmed=[f"{d.allergen}: {d.because}" for d in facts.doubts(dish.name, dish.allergens)], rating=dish.rating,
+        unconfirmed=[f"{d.allergen}: {d.because}" for d in facts.doubts(dish.name, dish.allergens)],
+        warning=dish_warning(dish, avoid), rating=dish.rating,
         eta_minutes=dish.prep_minutes + travel_minutes(dish.restaurant, user) if in_area else None,
         orderable=problem is None, not_orderable_reason=problem[1] if problem else None, matched_because=because,
     )  # fmt: skip
@@ -119,7 +120,7 @@ def search(
         .where(Restaurant.city == user.city, Restaurant.is_open)
         .options(selectinload(Restaurant.dishes))
     ).all()
-    notes, hidden, unsure, found = untracked_warning(avoid), Counter(), {}, []
+    notes, hidden, warned, found = untracked_warning(avoid), Counter(), {}, []
 
     cuisines = {r.cuisine for r in rows}
     if cuisine:
@@ -140,14 +141,18 @@ def search(
                 continue
             if problem := dish_problem(d, user.diet, avoid):
                 hidden[problem[0]] += 1
-                if problem[0].startswith("unconfirmed:"):
-                    unsure.setdefault(base_name(d.name), f"{base_name(d.name)} was left out: {problem[1]}")
             else:
                 safe.append(d)
+                if warning := dish_warning(d, avoid):
+                    warned.setdefault(base_name(d.name), f"Tell the user before adding it: {warning}")
         if safe:
-            # A dish with the words in its name comes before one the graph found.
+            # Dishes with a warning come last. A dish with the words in its name comes before one the graph found.
             safe.sort(
-                key=lambda d: (bool(why[d]), *((d.price, -d.rating) if sort_by == "price" else (-d.rating, d.price)))
+                key=lambda d: (
+                    bool(dish_warning(d, avoid)),
+                    bool(why[d]),
+                    *((d.price, -d.rating) if sort_by == "price" else (-d.rating, d.price)),
+                )
             )
             found.append(
                 RestaurantMatch(
@@ -163,7 +168,11 @@ def search(
         "price": lambda m: (m.top_dishes[0].price, -m.rating),
         "eta": lambda m: (m.eta_minutes, -m.rating),
     }
-    found.sort(key=lambda m: (m.top_dishes[0].matched_because is not None, *sort_keys[sort_by](m)))
+    found.sort(
+        key=lambda m: (
+            m.top_dishes[0].warning is not None, m.top_dishes[0].matched_because is not None, *sort_keys[sort_by](m)
+        )
+    )  # fmt: skip
     if not found and hidden:
         notes.append("Dishes matched, but none can be offered here. Say why, and offer another dish or cuisine.")
     elif not found:
@@ -171,7 +180,7 @@ def search(
         if len(set(words(query or ""))) > 1:
             notes.append("No dish fits every word of the search. Try again with only the most important one.")
         notes.append("Nothing matched. Try fewer filters, and tell the user which one you relaxed.")
-    notes += list(unsure.values())[:3]
+    notes += list(warned.values())[:3]
     return SearchResult(restaurants=found[:limit], total_restaurants=len(found), hidden_unsafe=hidden, notes=notes)
 
 

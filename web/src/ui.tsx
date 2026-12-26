@@ -91,6 +91,9 @@ export function AddButton({ dishId, name }: { dishId: string; name: string }) {
   return <Stepper name={name} quantity={quantity} busy={busy} onChange={(n) => setItem(dishId, n)} />;
 }
 
+/** Something this person avoids may be in the dish. They may still choose it. */
+export const Warning = ({ text }: { text?: string | null }) => (text ? <div className="small warning"><b>Please note:</b> {text}</div> : null);
+
 /** `action` replaces the button that adds to the person's own cart. */
 export function DishRow({ dish, from, because, action }: { dish: Dish; from?: string; because?: string; action?: ReactNode }) {
   return (
@@ -107,6 +110,7 @@ export function DishRow({ dish, from, because, action }: { dish: Dish; from?: st
           <b>{rupees(dish.price)}</b> {dish.eta_minutes && <span className="muted">in {dish.eta_minutes} min</span>}
         </div>
         {!dish.orderable && <div className="small error">{dish.not_orderable_reason}</div>}
+        {dish.orderable && <Warning text={dish.warning} />}
       </div>
       {action !== undefined ? action : dish.orderable && <AddButton dishId={dish.dish_id} name={dish.name} />}
     </div>

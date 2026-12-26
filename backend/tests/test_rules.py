@@ -7,8 +7,10 @@ import pytest
 from app.knowledge import base_name, current
 from app.models import Dish
 from app.rules import (
+    allergens_asked_for,
     allergens_said,
     dish_problem,
+    dish_warning,
     limit_said,
     normalise_allergens,
     normalise_diet,
@@ -57,15 +59,16 @@ def test_every_dish_against_every_diet_and_allergen():
             fine = dish.veg_type in types and (diet != "jain" or dish.jain_friendly)
             assert (dish_problem(dish, diet, []) is None) == fine
         for allergen in ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"):
-            assert (dish_problem(dish, "nonveg", [allergen]) is not None) == (
-                allergen in dish.allergens or (allergen == "gluten" and base_name(dish.name) in UNSURE_ABOUT_GLUTEN)
-            )
+            unsure = allergen == "gluten" and base_name(dish.name) in UNSURE_ABOUT_GLUTEN
+            assert (dish_problem(dish, "nonveg", [allergen]) is not None) == (allergen in dish.allergens)
+            assert (dish_warning(dish, [allergen]) is not None) == (unsure and allergen not in dish.allergens)
 
 
-def test_a_missing_label_is_explained():
+def test_a_missing_label_warns_and_a_label_blocks():
     bhel = next(d for d in DISHES if d.name == "Bhel Puri")
-    code, message = dish_problem(bhel, "nonveg", ["gluten"])
-    assert code == "unconfirmed:gluten" and "papdi" in message and "has not confirmed" in message
+    warning = dish_warning(bhel, ["dairy", "gluten"])
+    assert "may contain gluten" in warning and "papdi" in warning and "hasn't confirmed" in warning
+    assert dish_problem(bhel, "nonveg", ["gluten"]) is None and dish_warning(bhel, ["dairy"]) is None
     assert dish_problem(bhel, "nonveg", ["peanut"])[0] == "allergen:peanut"  # a real label keeps its own code
 
 
@@ -162,3 +165,25 @@ def test_the_tighter_limit_wins():
     assert spending_limit(500, None) == 500
     assert spending_limit(500, 300) == 300
     assert spending_limit(200, 300) == 200
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["something with peanuts", "no i need peanut", "ok give me something with peanuts please", "I want peanuts!"],
+)
+def test_a_plain_request_for_a_food(text):
+    assert allergens_asked_for(text) == ["peanut"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no peanuts", "something without peanuts", "I want no peanuts", "I need something with no peanuts",
+        "something with peanuts would kill me", "not something with peanuts", "never give me something with peanuts",
+        "I hate anything with peanuts", "avoid anything with peanuts", "I can't eat peanuts", "peanuts",
+        "I need to order something, allergic to peanuts", "no order with peanuts", "no something with peanuts",
+        "no anything with peanuts",
+    ],
+)  # fmt: skip
+def test_anything_less_plain_is_not_taken_as_a_request(text):
+    assert allergens_asked_for(text) == []
