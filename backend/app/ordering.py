@@ -145,7 +145,7 @@ def save_preview(db: Session, user: User, shown: dict, limit: int | None, approv
 
 
 def over_limit(total: int, limit: int | None, approved: int | None) -> bool:
-    return limit is not None and total > limit and (approved is None or approved < total)
+    return limit is not None and total > limit and approved != total
 
 
 def preview_order(
@@ -240,6 +240,11 @@ def place_order(db: Session, user: User, confirmation_id: str) -> PlaceOut:
         groups.mark_placed(db, group_code, order.id)
     else:
         empty_cart(cart)
+        db.execute(
+            update(OrderPreview)
+            .where(OrderPreview.user_id == user.id, OrderPreview.used_at.is_(None))
+            .values(used_at=now())
+        )
     db.commit()
     return PlaceOut(status="placed", message=f"Order {order.id} is placed.", order=order_out(order))
 

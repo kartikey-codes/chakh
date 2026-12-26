@@ -32,6 +32,8 @@ DISHES = [
         (["seafood"], ["fish", "shellfish"]),
         (["mustard"], ["mustard"]),  # unknown words are kept
         (["none", ""], []),
+        (["peanut allergy", "lactose intolerant"], ["dairy", "peanut"]),
+        (["celiac"], ["gluten"]),
     ],
 )
 def test_allergen_words(words, expected):

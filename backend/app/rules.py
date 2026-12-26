@@ -41,7 +41,8 @@ def normalise_allergens(words: list[str]) -> list[str]:
         if not key or key in ("none", "nil", "no"):
             continue
         singular = key[:-1] if key.endswith("s") and not key.endswith("ss") else key
-        found |= known.get(key) or known.get(singular) or {singular}
+        inside = [a for w, a in known.items() if re.search(rf"\b{re.escape(w)}(?:s|es)?\b", key)]
+        found |= known.get(key) or known.get(singular) or set().union(*inside) or {singular}
     return sorted(found)
 
 
