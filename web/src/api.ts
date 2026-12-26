@@ -1,5 +1,5 @@
 // Every call to the server goes through this file.
-import type { Cart, ChatEvent, ChatMessage, Group, Menu, Order, Placed, Preview, Profile, SearchResult, Suggestions } from "./types";
+import type { Cart, ChatEvent, ChatMessage, Group, Kitchen, Menu, Order, Placed, Preview, Profile, SearchResult, Suggestions } from "./types";
 
 export class ApiError extends Error {
   constructor(public code: string, message: string) {
@@ -89,7 +89,11 @@ export const api = {
   previewGroup: (code: string, approved_total?: number) => call<Preview>("POST", `/groups/${code}/preview`, { approved_total }),
   cancelGroup: (code: string) => call<Group>("POST", `/groups/${code}/cancel`),
 
+  kitchen: () => call<Kitchen>("GET", "/kitchen"),
+  decideFact: (id: number, approve: boolean) => call<Kitchen>("POST", `/kitchen/facts/${id}`, { approve }),
+
   chat: () => call<ChatMessage[]>("GET", "/chat"),
   newChat: () => call<void>("DELETE", "/chat"),
+  rate: (trace_id: string, liked: boolean) => call<void>("POST", "/chat/feedback", { trace_id, liked }),
   say: (message: string) => events<ChatEvent>("POST", "/chat", { message }),
 };

@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import httpx2
 from anyio import to_thread
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
@@ -19,15 +19,15 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from . import accounts, ordering
-from .agent import Turn, run_turn
 from .api import Db, Me, stream
 from .config import settings
 from .db import SessionLocal
+from .genie import Turn, run_turn
 from .llm import LLMError
 from .mcp_server import mcp_app
 from .models import Chat, User
-from .rules import allergens_said, limit_said
-from .tracing import TurnTrace
+from .rules import Refused, allergens_said, limit_said
+from .tracing import TurnTrace, save_feedback
 
 router = APIRouter(prefix="/api/chat")
 log = logging.getLogger(__name__)
@@ -43,6 +43,13 @@ class ChatMessage(BaseModel):
     role: str
     text: str
     tools: list[dict] = Field([], description="Tools Genie used for this reply")
+    trace_id: str | None = Field(None, description="Where this reply is recorded. Empty when tracing is off")
+    liked: bool | None = None
+
+
+class Feedback(BaseModel):
+    trace_id: str = Field(max_length=64)
+    liked: bool
 
 
 @router.get("")
@@ -58,6 +65,20 @@ def new_chat(user: Me, db: Db) -> None:
         db.commit()
 
 
+@router.post("/feedback", status_code=204)
+def give_feedback(data: Feedback, user: Me, db: Db, later: BackgroundTasks) -> None:
+    """A thumb up or down on one reply. A bad reply is also kept in Langfuse as a future test case."""
+    chat = db.get(Chat, user.id)
+    messages = chat.messages if chat else []
+    place = next((i for i, m in enumerate(messages) if m.get("trace_id") == data.trace_id), None)
+    if place is None:  # people can only rate replies in their own chat
+        raise Refused("not_found", "That reply isn't in this chat any more.", 404)
+    chat.messages = [{**m, "liked": data.liked} if i == place else m for i, m in enumerate(messages)]
+    db.commit()
+    before = [{"role": m["role"], "text": m["text"]} for m in messages[max(0, place - 3) : place]]
+    later.add_task(save_feedback, data.trace_id, data.liked, before, user.address)
+
+
 @router.post("")
 def send_message(data: ChatIn, user: Me, db: Db) -> StreamingResponse:
     """Server-sent events: text, discard (take that text back), tool_call, tool_result, error, and finally done."""
@@ -69,13 +90,17 @@ def send_message(data: ChatIn, user: Me, db: Db) -> StreamingResponse:
 
 async def chat_events(user_id: int, message: str) -> AsyncIterator[dict]:
     history, waiting_for, limits, notes, token, chat_id, address = await to_thread.run_sync(load, user_id, message)
+
+    async def remember(limits: dict) -> None:
+        await to_thread.run_sync(remember_limits, user_id, limits)
+
     trace, reply, error = TurnTrace(user_id, message, chat_id, address), "", None
     try:
         async with genie_client(token) as client:
             try:
-                async for event in run_turn(client, notes, history, message, waiting_for, limits, trace):
+                async for event in run_turn(client, notes, history, message, waiting_for, limits, trace, remember):
                     if isinstance(event, Turn):
-                        await to_thread.run_sync(save, user_id, event, limits)
+                        await to_thread.run_sync(save, user_id, event, limits, trace.trace_id)
                         reply = event.text
                         event = {**done_event(event), "trace_id": trace.trace_id}
                     yield event
@@ -151,14 +176,24 @@ def load(user_id: int, message: str) -> tuple[list[dict], dict | None, dict, str
         return history[-HISTORY_FOR_MODEL:], waiting_for, limits, notes, token, chat_id, user.address
 
 
-def save(user_id: int, turn: Turn, limits: dict) -> None:
+def remember_limits(user_id: int, limits: dict) -> None:
+    """Keep what a model read in the message just saved, in the chat and on the cart."""
+    with SessionLocal() as db:
+        chat = db.get(Chat, user_id)
+        if chat and chat.messages:
+            chat.messages = [*chat.messages[:-1], {**chat.messages[-1], "limits": limits}]
+        ordering.avoid_from_now_on(db, db.get_one(User, user_id), limits["avoid"])
+        db.commit()
+
+
+def save(user_id: int, turn: Turn, limits: dict, trace_id: str | None) -> None:
     if any(t["name"] == "place_order" and t["ok"] for t in turn.tools) and not turn.waiting_for:
         limits = {**limits, "max_total": None}  # that limit was for the order just placed
     with SessionLocal() as db:
         chat = db.get(Chat, user_id)
         if chat is None:  # the user cleared the chat while Genie was replying
             return
-        reply = {"role": "assistant", "text": turn.text, "tools": turn.tools, "limits": limits}
+        reply = {"role": "assistant", "text": turn.text, "tools": turn.tools, "limits": limits, "trace_id": trace_id}
         reply["chat_id"] = chat.messages[-1].get("chat_id") if chat.messages else None
         chat.messages = [*chat.messages, reply][-KEEP_MESSAGES:]
         chat.waiting_for = turn.waiting_for

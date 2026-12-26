@@ -1,0 +1,101 @@
+"""The reading step: a model's understanding of a request may only ever make the rules stricter."""
+
+import pytest
+
+from app.config import settings
+from tests.fake_model import call
+from tests.test_agent import results, say
+
+
+@pytest.fixture(autouse=True)
+def reading(monkeypatch):
+    monkeypatch.setattr(settings, "read_requests", True)
+
+
+def form(**fields) -> list[dict]:
+    return [call("Request", **fields)]
+
+
+def notes(request: dict) -> str:
+    return request["messages"][0]["content"]
+
+
+def test_an_allergy_no_word_list_would_catch_blocks_the_dish(new_user, model):
+    user = new_user(city="Mumbai")
+    message = "get me a prawn curry, though prawns make my throat swell"
+    model.script = [form(avoid=["prawns"]), [call("search_restaurants", query="prawn curry")], "Sorry, not safe."]
+    found = results(say(user, message))["search_restaurants"]["result"]
+    assert found["restaurants"] == [] and found["hidden_unsafe"]["allergen:shellfish"] > 0
+    assert model.requests[0]["tool_choice"] == "required"
+
+    # It is remembered for the rest of the chat, even if the next reading misses it.
+    model.script = [form(), [call("search_restaurants", query="prawn curry")], "Still no."]
+    assert results(say(user, "come on, show me prawn curry"))["search_restaurants"]["result"]["restaurants"] == []
+
+
+def test_a_new_allergy_reaches_food_already_in_the_cart(new_user, model):
+    user = new_user()
+    user.put("/api/cart/items", json={"dish_id": "D0003", "quantity": 1})  # contains gluten
+    model.script = [form(avoid=["gluten"]), [call("preview_order")], "I can't order that."]
+    refused = results(say(user, "roti sets off my coeliac disease. preview it"))["preview_order"]
+    assert not refused["ok"] and "gluten" in refused["result"]
+
+
+def test_reading_can_lower_a_limit_but_never_raise_it(new_user, model):
+    user = new_user()
+    model.script = [form(max_total=5000), "ok", form(max_total=200), "ok", form(max_total=None), "ok"]
+    say(user, "something under 300")
+    assert "at most ₹300" in notes(model.requests[1]) and "5000" not in notes(model.requests[1])
+    say(user, "actually keep it to two hundred")
+    assert "at most ₹200" in notes(model.requests[3])
+    say(user, "what do you have?")
+    assert "at most ₹200" in notes(model.requests[5])
+
+
+def test_a_yes_is_never_left_to_a_model(new_user, model):
+    user = new_user()
+    model.script = [form(), [call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I place it?"]
+    say(user, "a mysore masala dosa")
+    model.script = ["Your order is placed."]  # no form: a clear yes isn't read by a model
+    assert "place_order" in results(say(user, "yes"))
+    assert len(user.get("/api/orders").json()) == 1
+
+
+def test_fish_counts_though_no_restaurant_labels_it(new_user, model):
+    model.script = [form(avoid=["fish"]), "ok"]
+    say(new_user(), "machhi khate hi khujli hoti hai, kuch aur dikhao")
+    assert "avoid fish" in notes(model.requests[1])
+
+
+def test_an_imagined_allergy_is_ignored(new_user, model):
+    model.script = [form(avoid=["onion", "moon dust"]), "ok"]
+    say(new_user(), "jain food please")
+    assert "onion" not in notes(model.requests[1]) and "moon" not in notes(model.requests[1])
+
+
+def test_too_vague_is_asked_about_even_in_unusual_words(new_user, model):
+    model.script = [form(nothing_to_go_on=True), "Dosa or noodles?"]
+    events = say(new_user(), "surprise me, my stomach is growling")
+    assert not results(events) and "tools" not in model.requests[1]
+
+
+def test_food_words_are_passed_on_to_the_agent(new_user, model):
+    model.script = [form(wants=["breakfast", "light"]), "ok"]
+    say(new_user(), "subah ke liye kuch halka")
+    assert "Words worth searching for: breakfast, light" in notes(model.requests[1])
+
+
+def test_genie_carries_on_if_reading_fails(new_user, model, monkeypatch):
+    monkeypatch.setattr("app.genie.READING_SECONDS", 0)
+    model.script = ["Hello!", "Hello!"]
+    assert "Hello!" in "".join(e["text"] for e in say(new_user(), "no peanuts, what is good?") if e["type"] == "text")
+    assert "avoid peanut" in notes(model.requests[-1])  # the word list still caught it
+
+
+@pytest.mark.parametrize("again", range(15))  # LangGraph starts them in no fixed order, so once proves little
+def test_tools_asked_for_together_run_in_order(new_user, model, again):
+    model.script = [form(), [call("add_to_cart", dish_id="D0001"), call("preview_order")], "Shall I?"]
+    events = say(new_user(), "a mysore masala dosa")
+    steps = [(e["type"], e["name"]) for e in events if e["type"] in ("tool_call", "tool_result")]
+    assert steps == [(kind, name) for name in ("add_to_cart", "preview_order") for kind in ("tool_call", "tool_result")]
+    assert results(events)["preview_order"]["ok"]

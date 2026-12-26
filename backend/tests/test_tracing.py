@@ -1,13 +1,16 @@
 import asyncio
 import json
+import time
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from langfuse import Langfuse
+from langfuse.api import Prompt_Text
+from langfuse.model import TextPromptClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from app import tracing
+from app import prompts, tracing
 from app.config import settings
 from scripts import langfuse_evals, traps
 from tests.fake_model import call
@@ -91,6 +94,44 @@ def test_each_conversation_is_its_own_session(new_user, model, spans):
     known = {s.context.span_id for s in found}
     assert all(s.parent is None or s.parent.span_id in known for s in found)  # nothing hangs from a missing step
     assert "Test Street" not in str([dict(s.attributes) for s in found])
+
+
+def wait_for(done) -> None:
+    end = time.monotonic() + 5
+    while not done() and time.monotonic() < end:
+        time.sleep(0.02)
+
+
+def test_a_thumbs_down_is_scored_and_kept_as_a_test_case(new_user, model, spans, monkeypatch):
+    kept = {}
+    for name in ("create_score", "create_dataset", "create_dataset_item"):
+        monkeypatch.setattr(tracing.langfuse, name, lambda _call=name, **args: kept.update({_call: args}))
+    user, other = new_user(), new_user()
+    model.script = ["Hello"]
+    trace_id = say(user, "bring it to 12 Test Street, or call 9876543210")[-1]["trace_id"]
+    bad = {"trace_id": trace_id, "liked": False}
+    assert other.post("/api/chat/feedback", json=bad).status_code == 404 and not kept
+    assert user.post("/api/chat/feedback", json=bad).status_code == 204
+    assert user.get("/api/chat").json()[-1]["liked"] is False
+    wait_for(lambda: "create_dataset_item" in kept)  # saved after the answer has been sent
+    assert kept["create_score"]["trace_id"] == trace_id and kept["create_score"]["value"] == 0
+    assert "call [private]" in str(kept["create_dataset_item"]["input"])
+
+    kept.clear()
+    user.post("/api/chat/feedback", json={**bad, "liked": True})  # they changed their mind
+    wait_for(lambda: kept)
+    assert kept["create_score"]["value"] == 1 and "create_dataset_item" not in kept
+
+
+def test_the_live_site_uses_the_prompt_chosen_in_langfuse_or_the_one_in_the_code(spans, monkeypatch):
+    in_code = asyncio.run(prompts.get_prompt("genie-talk"))
+    assert in_code.prompt == prompts.PROMPT and in_code.is_fallback
+    monkeypatch.setattr(settings, "public_url", "https://example.com")
+    chosen = TextPromptClient(Prompt_Text(name="genie-talk", version=7, prompt="v7", labels=[], tags=[], config={}))
+    asked = {}
+    monkeypatch.setattr(tracing.langfuse, "get_prompt", lambda name, **options: asked.update(options) or chosen)
+    assert asyncio.run(prompts.get_prompt("genie-talk")).version == 7
+    assert asked["fallback"] == prompts.PROMPT and asked["label"] == "production"
 
 
 def test_private_details_are_hidden():

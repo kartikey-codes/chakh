@@ -82,6 +82,16 @@ const linked = (text: string) => text.split(/\[?https?:\/\/[^\s/]+\/#\/group\/([
 /** Genie writes plain text with the odd **bold** word. */
 const formatted = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, i) => <Fragment key={i}>{i % 2 ? <b>{linked(part)}</b> : linked(part)}</Fragment>);
 
+function Thumbs({ message }: { message: ChatMessage }) {
+  const { rate } = useStore();
+  const thumb = (liked: boolean, label: string) => (
+    <button className="icon" aria-label={label} aria-pressed={message.liked === liked} onClick={() => rate(message, liked)} style={{ color: message.liked === liked ? "var(--theme)" : "var(--muted)" }}>
+      <Icon name={liked ? "up" : "down"} size={19} />
+    </button>
+  );
+  return <div className="row" style={{ gap: 0, margin: "-6px 0 0 -12px" }}>{thumb(true, "Good reply")}{thumb(false, "Bad reply")}</div>;
+}
+
 function Reply({ message, live }: { message: ChatMessage; live: boolean }) {
   const placed = message.tools.find((t) => t.name === "place_order" && t.result?.order)?.result.order.order_id;
   const dishes = live || placed ? [] : dishesFrom(message.tools);
@@ -92,6 +102,7 @@ function Reply({ message, live }: { message: ChatMessage; live: boolean }) {
       {live && !message.text && <div className="waiting" role="status" aria-label="Genie is thinking"><i /><i /><i /></div>}
       {dishes.length > 0 && <div>{dishes.map((d) => <DishRow key={d.dish.dish_id} {...d} />)}</div>}
       {placed && <OrderCard id={placed} />}
+      {!live && message.trace_id && <Thumbs message={message} />}
     </div>
   );
 }

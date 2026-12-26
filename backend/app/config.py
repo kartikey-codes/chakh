@@ -25,12 +25,19 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_models: str = "prime-intellect/intellect-4:free,nvidia/nemotron-3.5-lightning:free"
     max_tool_calls: int = 8  # in one turn
+    # One more model call for each message, to catch allergies and limits that word matching misses.
+    read_requests: bool = True
     chat_messages_per_minute: int = 15
 
     # Tracing. Leave the keys empty to turn it off.
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_base_url: str = "https://cloud.langfuse.com"  # the EU region; copy yours from the Langfuse settings page
+
+    # The food graph: who may approve proposed facts (the email they sign in with; sign up first, then set this), and
+    # the token that scripts/taster.py proposes with (from You > Create a token). See kitchen.py.
+    head_taster: str = ""
+    taster_token: str = ""
 
     # Login and tokens
     session_days: int = 7

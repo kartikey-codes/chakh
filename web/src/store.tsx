@@ -16,6 +16,7 @@ type Store = {
   chatError: string | null;
   say: (text: string, spoken?: boolean) => Promise<void>;
   newChat: () => Promise<void>;
+  rate: (message: ChatMessage, liked: boolean) => void;
 };
 
 /** A short buzz, on phones that have it. */
@@ -86,7 +87,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           reply.tools[i] = { ...reply.tools[i], ok: event.ok, result: event.result };
           if (event.ok && event.name === "add_to_cart") setCart(event.result);
           if (event.ok && event.name === "place_order" && event.result.order) buzz(40);
-        } else if (event.type === "error") setChatError(event.message);
+        } else if (event.type === "done") reply.trace_id = event.trace_id;
+        else if (event.type === "error") setChatError(event.message);
         show();
       }
       if (spoken && reply.text) speak(reply.text);
@@ -98,6 +100,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setThinking(false);
       refreshCart().catch(() => {});
     }
+  }
+
+  function rate(message: ChatMessage, liked: boolean) {
+    const mark = (value: ChatMessage["liked"]) => setMessages((all) => all.map((m) => (m.trace_id === message.trace_id ? { ...m, liked: value } : m)));
+    mark(liked);
+    api.rate(message.trace_id!, liked).catch(() => mark(message.liked));
   }
 
   async function newChat() {
@@ -118,7 +126,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <Context.Provider value={{ profile, setProfile, cart, setItem, refreshCart, busy, messages, thinking, chatError, say, newChat }}>
+    <Context.Provider value={{ profile, setProfile, cart, setItem, refreshCart, busy, messages, thinking, chatError, say, newChat, rate }}>
       {children}
       {swap && (
         <Dialog title="Start a new order?" onClose={() => setSwap(null)}>

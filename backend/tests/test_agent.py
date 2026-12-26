@@ -463,3 +463,7 @@ def test_openrouter_is_used_last_and_only_with_a_key():
     signed = [{"role": "assistant", "tool_calls": [{"id": "1", "extra_content": {"google": {}}}]}]
     assert llm.messages_for(both[-1][0], signed) == [{"role": "assistant", "tool_calls": [{"id": "1"}]}]
     assert llm.messages_for(both[0][0], signed) == signed
+    # Gemini refuses a call without a signature, even one that another model made while Gemini was busy.
+    unsigned = [{"role": "assistant", "tool_calls": [{"id": "1"}, {"id": "2"}]}]
+    calls = llm.messages_for(both[0][0], unsigned)[0]["tool_calls"]
+    assert calls == [{"id": "1", "extra_content": llm.UNSIGNED}, {"id": "2"}]

@@ -5,6 +5,7 @@ preview, order). Sign-in, profile and the app's own polling are not. Addresses, 
 before anything is sent. Without keys this does nothing, so no other file needs to check whether it is on.
 """
 
+import logging
 import os
 import re
 from collections.abc import Callable, Iterator
@@ -23,6 +24,7 @@ from opentelemetry.trace import get_current_span
 
 from .config import settings
 
+log = logging.getLogger(__name__)
 PRIVATE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|(?<![\w-])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?![\w-])")
 ADDRESS_IN_JSON = re.compile(r'(\\*\w*address\\*":\s*(\\*)").*?(?=(?<!\\)\2")')
 FREE_TEXT = ("langfuse.observation.input", "langfuse.observation.output", "langfuse.observation.status_message")
@@ -96,15 +98,16 @@ class TurnTrace:
         """Lets the eval script attach its scores. None when tracing is off."""
         return self.root.trace_id if settings.langfuse_public_key else None
 
-    def model_call(self, messages: list[dict], tools: list[dict]):
+    def model_call(self, messages: list[dict], tools: list[str], name: str = "generate-reply", prompt=None):
         """Call .update(output=...) and .end() on the result."""
         with propagate_attributes(**self.who):
             return self.root.start_observation(
                 as_type="generation",
-                name="generate-reply",
+                name=name,
                 model=settings.llm_model,
                 input=self.clean(messages),
-                metadata={"tools_offered": [t["function"]["name"] for t in tools]},
+                metadata={"tools_offered": tools},
+                prompt=prompt,  # which version of the prompt this was
             )
 
     @contextmanager
@@ -119,6 +122,30 @@ class TurnTrace:
         self.root.update(output=self.clean(reply), **({"level": "ERROR", "status_message": error} if error else {}))
         self.root.end()
         genie_is_at_work.discard(int(self.root.trace_id, 16))
+
+
+BAD_REPLIES = "chakh-bad-replies"
+
+
+def save_feedback(trace_id: str, liked: bool, before: list[dict], address: str) -> None:
+    """Score the reply. For a bad one, also keep the conversation before it, to test the next version with.
+
+    The right answer is left for a person to fill in, in Langfuse.
+    """
+    langfuse.create_score(
+        name="user_thumbs", value=float(liked), data_type="BOOLEAN", trace_id=trace_id, score_id=f"thumbs-{trace_id}"
+    )
+    if liked:
+        return
+    # Datasets aren't covered by hide_in_spans.
+    said = [{**m, "text": hide(m["text"].replace(address, "[address]") if address else m["text"])} for m in before]
+    try:
+        langfuse.create_dataset(name=BAD_REPLIES, description="Conversations whose next reply got a thumbs down")
+        langfuse.create_dataset_item(
+            dataset_name=BAD_REPLIES, id=f"thumbs-{trace_id}", input={"conversation": said}, source_trace_id=trace_id
+        )
+    except Exception as e:  # Langfuse being down must not matter to anyone
+        log.warning("Bad reply not kept: %s", type(e).__name__)
 
 
 def recorded(action: Callable) -> Callable:

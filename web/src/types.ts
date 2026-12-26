@@ -75,14 +75,17 @@ export type Order = {
 export type Placed = { status: "placed" | "needs_reconfirmation"; order: Order | null; confirmation_id: string | null; expires_at: string | null };
 
 export type ToolStep = { id?: string; name: string; args: Record<string, any>; ok?: boolean; result?: any };
-export type ChatMessage = { role: "user" | "assistant"; text: string; tools: ToolStep[] };
+export type ChatMessage = { role: "user" | "assistant"; text: string; tools: ToolStep[]; trace_id?: string | null; liked?: boolean | null };
 export type ChatEvent =
   | { type: "text"; text: string }
   | { type: "discard"; text: string }
   | { type: "tool_call"; id: string; name: string; args: Record<string, any> }
   | { type: "tool_result"; id: string; name: string; ok: boolean; result: any }
   | { type: "error"; message: string }
-  | { type: "done"; waiting_for_yes: boolean };
+  | { type: "done"; waiting_for_yes: boolean; trace_id: string | null };
+
+export type Fact = { id: number; subject: string; predicate: string; object: string; source: string; in_use: boolean };
+export type Kitchen = { can_review: boolean; facts_in_use: number; waiting: Fact[]; sourced: Fact[] };
 
 export type GroupLine = Line & { added_by: string; mine: boolean };
 export type GroupPerson = { id: number; name: string; is_host: boolean; ready: boolean; items: GroupLine[]; owes: number };
