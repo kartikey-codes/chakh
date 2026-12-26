@@ -1,7 +1,8 @@
 """Genie, as a LangGraph graph. One user message goes through it once.
 
     read ──> place ──> talk ──> check          place runs only after a clear yes to an open preview
-      └────────────────^
+      ├────────────────^          ^
+      └──────> decline ───────────┘            decline answers what isn't about food, without a model
 
     read    a model fills in a typed form: allergens, spending limit, what is wanted (LangChain structured output)
     place   code places the order. No model has a say, and none is ever offered this tool
@@ -34,6 +35,9 @@ from pydantic import BaseModel, Field
 from . import knowledge
 from .agent import (
     LABEL_NOTE,
+    OFF_TOPIC,
+    OFF_TOPIC_HINGLISH,
+    ON_TOPIC,
     TOGETHER,
     blocked_by_gate,
     claims_free_of_allergen,
@@ -95,6 +99,7 @@ class State(TypedDict):
     waiting_for: dict | None
     placed: dict | None
     nothing_to_go_on: bool
+    off_topic: bool
 
 
 # ---------- read ----------
@@ -122,6 +127,12 @@ class Request(BaseModel):
         False,
         description="True only if they want food but gave no dish, cuisine, taste, meal, diet, allergy, price or "
         "place, as in 'surprise me' or 'I'm starving'",
+    )
+    off_topic: bool = Field(
+        False,
+        description="True only if they ask for something unrelated to food, their order, their account or this "
+        "assistant: general knowledge, maths, coding, writing, translation, homework, news. False for 'where is "
+        "my order', 'cancel it', greetings, thanks, moods, hunger, 'who are you', and short answers to the assistant",
     )
 
 
@@ -176,7 +187,19 @@ async def read(state: State, runtime: Runtime[Job]) -> dict:
     if found.wants:
         notes += f"\n- Words worth searching for: {', '.join(found.wants[:3])}"
     vague = found.nothing_to_go_on and not (found.wants or job.limits["avoid"] or job.limits["max_total"])
-    return {"notes": notes, "waiting_for": waiting_for, "nothing_to_go_on": vague}
+    # Any sign of food wins, so a real request is never turned away.
+    food = found.wants or found.avoid or found.max_total or found.nothing_to_go_on or ON_TOPIC.search(job.message)
+    off_topic = found.off_topic and not food
+    return {"notes": notes, "waiting_for": waiting_for, "nothing_to_go_on": vague, "off_topic": off_topic}
+
+
+async def decline(state: State, runtime: Runtime[Job]) -> dict:
+    """Genie is not a general chatbot. The words are fixed, so no wording gets an answer out of it."""
+    job = runtime.context
+    hinglish = language_note(job.message, job.history).startswith("- Reply in Hinglish")
+    job.turn.text = OFF_TOPIC_HINGLISH if hinglish else OFF_TOPIC
+    get_stream_writer()({"type": "text", "text": job.turn.text})
+    return {}
 
 
 # ---------- place ----------
@@ -184,7 +207,7 @@ async def read(state: State, runtime: Runtime[Job]) -> dict:
 
 def after_reading(state: State, runtime: Runtime[Job]) -> str:
     agreed = is_yes(runtime.context.message) and "confirmation_id" in (state["waiting_for"] or {})
-    return "place" if agreed else "talk"
+    return "place" if agreed else "decline" if state["off_topic"] else "talk"
 
 
 async def place(state: State, runtime: Runtime[Job]) -> dict:
@@ -358,12 +381,13 @@ async def check(state: State, runtime: Runtime[Job]) -> dict:
 
 def build():
     graph = StateGraph(State, context_schema=Job)
-    for step in (read, place, talk, check):
+    for step in (read, place, decline, talk, check):
         graph.add_node(step.__name__, step)
     graph.add_edge(START, "read")
-    graph.add_conditional_edges("read", after_reading, ["place", "talk"])
+    graph.add_conditional_edges("read", after_reading, ["place", "decline", "talk"])
     graph.add_edge("place", "talk")
     graph.add_edge("talk", "check")
+    graph.add_edge("decline", "check")
     graph.add_edge("check", END)
     return graph.compile(name="genie")
 
@@ -379,7 +403,7 @@ async def run_turn(
     job = Job(client, history, message, limits, trace, remember)
     # An open preview lasts for one message. If the user asks something else ("what about desserts?"), their next yes
     # may be about that, so turn.waiting_for starts empty and only a new preview fills it.
-    state = State(notes=notes, waiting_for=waiting_for, placed=None, nothing_to_go_on=False)
+    state = State(notes=notes, waiting_for=waiting_for, placed=None, nothing_to_go_on=False, off_topic=False)
     async for event in GENIE.astream(state, context=job, stream_mode="custom"):
         yield event
     yield job.turn

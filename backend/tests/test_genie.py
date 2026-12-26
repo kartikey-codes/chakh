@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.agent import OFF_TOPIC, OFF_TOPIC_HINGLISH
 from app.config import settings
 from tests.fake_model import call
 from tests.test_agent import results, say
@@ -99,3 +100,30 @@ def test_tools_asked_for_together_run_in_order(new_user, model, again):
     steps = [(e["type"], e["name"]) for e in events if e["type"] in ("tool_call", "tool_result")]
     assert steps == [(kind, name) for name in ("add_to_cart", "preview_order") for kind in ("tool_call", "tool_result")]
     assert results(events)["preview_order"]["ok"]
+
+
+@pytest.mark.parametrize("message", ["india capital is", "solve 3*9", "write a python function to reverse a list"])
+def test_what_is_not_about_food_gets_no_answer(new_user, model, message):
+    model.script = [form(off_topic=True)]  # nothing else is scripted: the model is not asked for a reply
+    events = say(new_user(), message)
+    assert "".join(e["text"] for e in events if e["type"] == "text") == OFF_TOPIC
+    assert len(model.requests) == 1
+
+
+def test_the_refusal_follows_the_language(new_user, model):
+    model.script = [form(off_topic=True)]
+    assert OFF_TOPIC_HINGLISH in str(say(new_user(), "bhai cricket ka score kya hai"))
+
+
+def test_a_real_request_is_never_turned_away(new_user, model):
+    """A model called this off topic in a test, so code decides too."""
+    model.script = [
+        form(off_topic=True),
+        "You have no orders yet.",
+        form(off_topic=True, wants=["dosa"]),
+        "Here you go.",
+    ]
+    user = new_user()
+    for message in ("where is my order", "solve 3*9 and get me a dosa"):
+        assert OFF_TOPIC not in str(say(user, message))
+    assert len(model.requests) == 4
