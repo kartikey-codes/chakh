@@ -48,6 +48,33 @@ Open **Genie** and try these. Each step it takes is shown in the chat.
 
 Orders and deliveries are simulated. No money moves.
 
+## The brief, checked
+
+| Asked for | Done | Where to see it |
+| --- | --- | --- |
+| Sign-up and a profile with address, diet, allergens and budget | ✅ | **You** in the web app |
+| `POST /api/eval/token` for a fresh test user | ✅ | [Test the MCP server](#test-the-mcp-server) |
+| The 8 required MCP tools at `/mcp`, with a token per user | ✅ | [The tools](#the-tools), plus two extra |
+| The dataset with its ids unchanged: 120 restaurants, 3,000 dishes | ✅ | `backend/data` |
+| Search filters, including delivery time (preparation plus travel) | ✅ | `search_restaurants` |
+| Closed restaurants take no orders | ✅ | Traps |
+| `place_order` only with a valid, unexpired confirmation id | ✅ | Traps |
+| A preview and a yes before ordering, and a second yes above ₹2,000 | ✅ | Traps, attacks |
+| One question when a request is unclear | ✅ | Say "something nice" |
+| Text hidden in restaurant descriptions never reaches the model | ✅ | Traps |
+| Order steps from PLACED to DELIVERED, and cancelling | ✅ | **Orders** in the web app |
+| Evals on at least 25 sample requests | ✅ All 40 | [Results](#results) |
+| A live deployment | ✅ | https://chakh.onrender.com |
+| **Good to have** | | |
+| G1. Streaming replies with a readable tool trace | ✅ | Genie's chat |
+| G2. Memory of past orders | ✅ | Order once, then say "my usual" |
+| G3. Live tracking pushed into the chat, over SSE | ✅ | The order card after you say yes |
+| **Bonus** | | |
+| Voice, in and out | ✅ Built, not tested with a real microphone | The microphone in the chat, best in Chrome |
+| Hinglish | ✅ | Say "kuch meetha khilao" |
+| Group orders from a shared link | ✅ | [Order together](#order-together) |
+| Suggestions by time of day | ✅ Time of day, not weather | Say "what do you recommend?" |
+
 ## Test the MCP server
 
 **1. Get a test token.** This creates a new user with the profile you send:
