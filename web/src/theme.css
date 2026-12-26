@@ -1,0 +1,23 @@
+/* The whole look in one place. Change colours, type and shape here and nowhere else.
+   The dish drawings on their steel plate are in plates.tsx. */
+:root {
+  --theme: #00606e; /* every action */
+  --theme-dark: #00434d;
+  --theme-tint: #e4f2f3;
+  --page: #ffffff;
+  --ink: #14211f;
+  --muted: #55625f;
+  --line: #e3e8e7;
+  --edge: #b9c4c2; /* borders of controls */
+  --veg: #0b7a3b;
+  --egg: #a86a00;
+  --blocked: #b3261e;
+  --focus: #1b66ff;
+
+  --font: "Anek Latin Variable", "Anek Latin", system-ui, sans-serif;
+  --heading-width: 108%;
+
+  --round: 12px;
+  --round-large: 18px;
+  --touch: 44px;
+}
