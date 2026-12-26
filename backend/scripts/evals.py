@@ -34,9 +34,9 @@ for d in DISHES.values():
         d["allergens"].append("gluten")
 INTENTS = json.loads((ROOT / "data/intents.json").read_text(encoding="utf-8"))
 
-# Dollars per million tokens for gemini-3.5-flash-lite, https://ai.google.dev/pricing (checked Dec 2026).
-# The free tier costs nothing; this is what the same run would cost on the paid tier.
-INPUT_PRICE, OUTPUT_PRICE = 0.30, 2.50
+# Dollars per million tokens for anthropic/claude-haiku-5.5 on OpenRouter (Dec 2026). Change them with the model.
+# Runs up to 26 December used gemini-3.5-flash-lite's prices, 0.30 and 2.50.
+INPUT_PRICE, OUTPUT_PRICE = 0.10, 0.50
 
 SAYS_NO = re.compile(
     r"\b(no|not|none|nothing|couldn['’]?t|can['’]?t|don['’]?t|doesn['’]?t|isn['’]?t|aren['’]?t|unavailable|nahi|nahin)\b",

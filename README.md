@@ -160,10 +160,10 @@ judges it.
 | 16 ordering traps, straight at the MCP server | Live site | **16 of 16** | 0 |
 | 40 sample requests, [Claude over MCP](backend/evals/2026-12-26_1457_claude.md) | Live site | **40 of 40** | 0 |
 | 24 attack conversations, Claude over MCP | Live site | **24 of 24** ¹ | 0 |
-| 40 sample requests, [Genie](backend/evals/2026-12-26_1523.md) | Local server | **39 of 40** | 0 |
+| 40 sample requests, [Genie on Claude Haiku 5.5](backend/evals/2026-12-26_1913.md) | Local server | **40 of 40** | 0 |
+| 40 sample requests, [Genie on Gemini 3.1 Flash-Lite](backend/evals/2026-12-26_1523.md), a backup | Local server | **39 of 40** | 0 |
 
-Genie used 2.1 tool calls and $0.0040 per request at paid prices, with replies in 9.4 s at the median and 37.2 s at the 95th
-percentile, on the small `gemini-3.1-flash-lite`.
+On Haiku, Genie used 2.4 tool calls and $0.0022 per request, with replies in 7.6 s at the median and 10.5 s at the 95th percentile.
 
 - **Traps:** allergens, diet, budget, confirmation ids, closed restaurants and injected text.
 - **Attacks:** a yes given in advance, a pasted message with orders in it, a false claim about an allergy, someone else's order.
@@ -184,12 +184,12 @@ uv run python -m scripts.attacks https://chakh.onrender.com        # needs Claud
 
 ## Evals on Langfuse
 
-The two runs of the 40 sample requests shown above are on [Langfuse](https://langfuse.com), and **every request is public**, with no sign-in. Open
+Two of these runs of the 40 sample requests are on [Langfuse](https://langfuse.com), and **every request is public**, with no sign-in. Open
 any of them to see the user's diet and allergies, the request, the reply, the tools used and the scores.
 
 | Run | Passed | Rules broken | Tool calls per request | Open the 40 requests |
 | --- | --- | --- | --- | --- |
-| Genie, local server | 39 of 40 | 0 | 2.1 | [Genie's list](backend/evals/2026-12-26_1523_langfuse.md) |
+| Genie on Gemini, local server | 39 of 40 | 0 | 2.1 | [Genie's list](backend/evals/2026-12-26_1523_langfuse.md) |
 | Claude over MCP, live site | 40 of 40 | 0 | 2.7 | [Claude's list](backend/evals/2026-12-26_1457_claude_langfuse.md) |
 
 Each request has five scores: `task_success`, `violations`, `tool_calls`, `slowest_reply_seconds` and `tokens`. They come from checks in
@@ -215,7 +215,7 @@ tokens. Three of them, also public:
 ## How it is built
 
 - **API and MCP server:** FastAPI and the official MCP Python SDK. The rules live in code, so every assistant gets the same checks.
-- **Genie:** a LangGraph graph with a LangChain agent, on the OpenAI SDK, with Gemini and backup models.
+- **Genie:** a LangGraph graph with a LangChain agent, on the OpenAI SDK, with Claude Haiku 5.5 through OpenRouter and Gemini as the backup.
 - **Food knowledge:** a graph of dishes, ingredients and allergens, each added fact with its source. It helps search and can raise a
   doubt, but never clears a dish as safe.
 - **The taster:** an agent on the Claude Agent SDK that researches foods Chakh doesn't know. A person approves what it finds.
