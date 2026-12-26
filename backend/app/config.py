@@ -21,9 +21,10 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.5-flash-lite"
     # Tried in order when the model above is busy or out of quota. Gemini counts quota for each model separately.
     llm_backup_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash"  # not used with other services
-    # The last resort: a second service. It is off until this key is set.
+    # A second service, off until this key is set. It is asked last, or first if openrouter_first is true.
     openrouter_api_key: str = ""
     openrouter_models: str = "prime-intellect/intellect-4:free,nvidia/nemotron-3.5-lightning:free"
+    openrouter_first: bool = False
     max_tool_calls: int = 8  # in one turn
     # One more model call for each message, to catch allergies and limits that word matching misses.
     read_requests: bool = True
@@ -83,7 +84,8 @@ class Settings(BaseSettings):
         found = [(self.llm_base_url, self.llm_api_key, m) for m in names] if self.llm_api_key else []
         if self.openrouter_api_key:
             url = "https://openrouter.ai/api/v1"
-            found += [(url, self.openrouter_api_key, m) for m in self.openrouter_models.split(",")]
+            second = [(url, self.openrouter_api_key, m) for m in self.openrouter_models.split(",")]
+            found = second + found if self.openrouter_first else found + second
         return list(dict.fromkeys((url.rstrip("/"), key, m.strip()) for url, key, m in found if m.strip()))
 
     @property

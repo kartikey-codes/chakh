@@ -201,12 +201,13 @@ def test_a_reply_that_breaks_off_is_asked_again(new_user, model, monkeypatch):
     assert "connection dropped" in say(user, "biryani")[-1]["message"]
 
 
-def test_a_backup_model_takes_over_and_the_empty_one_rests(new_user, model, monkeypatch):
+@pytest.mark.parametrize("problem", [402, 429])  # no credit left, no quota left
+def test_a_backup_model_takes_over_and_the_empty_one_rests(new_user, model, monkeypatch, problem):
     here = (llm.settings.llm_base_url, "test")
     monkeypatch.setattr(type(llm.settings), "llm_models", [(*here, "main"), (*here, "backup")])
     monkeypatch.setattr(llm, "_resting", {})
     user = new_user()
-    model.fail_with, model.script = [429], ["Hello", "Again"]
+    model.fail_with, model.script = [problem], ["Hello", "Again"]
     assert say(user, "hi")[-1]["models"] == ["backup"]
     say(user, "hi")
     assert [r["model"] for r in model.requests] == ["main", "backup", "backup"]
@@ -449,6 +450,12 @@ def test_the_group_tool_is_offered_only_when_friends_come_up(new_user, model):
     assert "group_order" not in offered()
     say(user, "order dosa together with my friends")
     assert "group_order" in offered() and "place_order" not in offered()
+
+
+def test_openrouter_can_go_first_with_gemini_as_the_backup():
+    keys = {"llm_api_key": "g", "openrouter_api_key": "o", "openrouter_models": "paid"}
+    models = Settings(_env_file=None, openrouter_first=True, **keys).llm_models
+    assert [(key, m) for _, key, m in models][:2] == [("o", "paid"), ("g", "gemini-3.5-flash-lite")]
 
 
 def test_openrouter_is_used_last_and_only_with_a_key():

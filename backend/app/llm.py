@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 FIRST_RETRY_SECONDS = 5
 ATTEMPTS = 5
 SILENCE_SECONDS = 12  # a healthy model starts answering in 1 to 3
+# OpenRouter sets credit aside for the longest possible reply. Without a cap, a few users at once used up all of it.
+OPENROUTER_MAX_TOKENS = 4000
 UNSIGNED = {"google": {"thought_signature": "skip_thought_signature_validator"}}
 _resting: dict[str, float] = {}  # models in trouble, and when to try them again
 
@@ -69,12 +71,13 @@ async def stream_chat(
             await asyncio.sleep(FIRST_RETRY_SECONDS * 2 ** (attempt // len(models) - 1))
         base_url, key, model = models[attempt % len(models)]
         reply = Reply(model=model)
+        cap = {"max_tokens": OPENROUTER_MAX_TOKENS} if "openrouter.ai" in base_url else {}
         # The SDK would retry the same model. Moving on to the next one is faster.
         async with AsyncOpenAI(api_key=key, base_url=base_url, timeout=SILENCE_SECONDS, max_retries=0) as service:
             try:
                 stream = await service.chat.completions.create(
                     model=model, messages=messages_for(base_url, messages), stream=True,
-                    stream_options={"include_usage": True}, **options,
+                    stream_options={"include_usage": True}, **options, **cap,
                 )  # fmt: skip
                 async for chunk in stream:
                     if text := read_chunk(chunk.model_dump(exclude_unset=True), reply):
@@ -86,7 +89,7 @@ async def stream_chat(
             except APIStatusError as e:
                 problem, detail = str(e.status_code), e.response.text
                 log.warning("%s answered %s: %s", model, problem, detail[:300])  # never shown to users
-                if e.status_code in (429, 503):
+                if e.status_code in (402, 429, 503):  # 402: no credit left
                     _resting[model] = time.monotonic() + rest_seconds(detail)
                 elif e.status_code < 500 and len(models) == 1:
                     break  # asking again can't fix a bad request
