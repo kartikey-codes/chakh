@@ -50,7 +50,7 @@ OFF_TOPIC_HINGLISH = "Main sirf khane mein madad karta hoon: dish dhoondhna, ord
 # A message with one of these is never turned away, whatever the model that read it thinks.
 ON_TOPIC = re.compile(
     r"\b(?:orders?|ordered|cart|track|deliver\w*|cancel|address|allerg\w*|diet|eat\w*|food|hungry|menu|restaurants?|dish\w*|"
-    r"budget|price|total|bill|refund|friends?|spicy|veg|khana|khaa?na|bhook|usual|recommend|suggest|kitna|kitne|kab|late)\b",
+    r"budget|bill|refund|friends?|spicy|veg|khana|khaa?na|bhook|usual|recommend|suggest)\b",
     re.IGNORECASE,
 )
 

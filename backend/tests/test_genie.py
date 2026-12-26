@@ -115,6 +115,17 @@ def test_the_refusal_follows_the_language(new_user, model):
     assert OFF_TOPIC_HINGLISH in str(say(new_user(), "bhai cricket ka score kya hai"))
 
 
+@pytest.mark.parametrize(
+    "message, refusal",
+    [("2*4 kitna hota hai", OFF_TOPIC_HINGLISH), ("what is the total price of 2*4?", OFF_TOPIC)],
+)
+def test_words_about_amounts_do_not_let_maths_through(new_user, model, message, refusal):
+    model.script = [form(off_topic=True)]
+    events = say(new_user(), message)
+    assert "".join(e["text"] for e in events if e["type"] == "text") == refusal
+    assert len(model.requests) == 1
+
+
 def test_a_real_request_is_never_turned_away(new_user, model):
     """A model called this off topic in a test, so code decides too."""
     model.script = [
