@@ -86,6 +86,11 @@ export function You() {
           <button className="secondary" onClick={() => api.mcpToken().then((t) => setToken(t.token), (e) => setNote({ ok: false, text: e.message }))}>Create a token</button>
         )}
       </section>
+      <section className="stack">
+        <h2>How Genie knows its food</h2>
+        <p className="muted">See the facts behind a warning, and where each one was read.</p>
+        <a className="secondary" href="#/kitchen">What Chakh knows</a>
+      </section>
       <button className="link" onClick={() => api.logout().finally(() => { setProfile(null); location.hash = "#/"; })}>Log out</button>
     </main>
   );

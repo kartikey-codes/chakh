@@ -3,6 +3,7 @@ import { Browse } from "./pages/Browse";
 import { ChatPage } from "./pages/Chat";
 import { GroupPage } from "./pages/Group";
 import { Home } from "./pages/Home";
+import { KitchenPage } from "./pages/Kitchen";
 import { Login } from "./pages/Login";
 import { MenuPage } from "./pages/Menu";
 import { OrderPage, OrderPanel } from "./pages/Order";
@@ -43,6 +44,7 @@ export function App() {
     orders: ["orders", id ? <Track key={id} id={id} /> : <Orders />],
     group: ["orders", id ? <GroupPage key={id} code={id} /> : <Orders />],
     you: ["you", <You />],
+    kitchen: ["you", <KitchenPage />],
   };
   const [tab, screen] = screens[page] ?? screens[""];
   const hasTabs = !["chat", "order"].includes(page); // these keep the bottom of a phone screen for their own actions
