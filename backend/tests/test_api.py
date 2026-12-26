@@ -217,6 +217,7 @@ def test_live_tracking_streams_until_the_order_ends(new_user, monkeypatch):
 
 def test_website_and_mcp_share_one_address(base_url, tmp_path, monkeypatch):
     (tmp_path / "index.html").write_text("Genie")
+    monkeypatch.setattr(website, "directory", tmp_path)  # the real one exists only after a web build
     monkeypatch.setattr(website, "all_directories", [tmp_path])
     assert httpx.get(base_url).text == "Genie"
     assert httpx.get(f"{base_url}/missing.js").status_code == 404
