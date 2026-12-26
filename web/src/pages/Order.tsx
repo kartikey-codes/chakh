@@ -1,9 +1,8 @@
 // Checking an order and saying yes to it.
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api";
-import { orderPlaced } from "../native";
 import { Plate } from "../plates";
-import { useStore } from "../store";
+import { buzz, useStore } from "../store";
 import type { Preview } from "../types";
 import { AddButton, Header, Tick, rupees } from "../ui";
 
@@ -87,7 +86,7 @@ export function OrderPanel({ start = false }: { start?: boolean }) {
     try {
       const result = await api.place(id);
       if (result.order) {
-        orderPlaced(result.order);
+        buzz(40);
         location.hash = `#/orders/${result.order.order_id}`;
         await refreshCart();
       } else setAgain({ id: result.confirmation_id!, expires: result.expires_at! });

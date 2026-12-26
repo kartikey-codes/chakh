@@ -43,17 +43,6 @@ def test_signup_login_profile_logout(base_url):
         assert web.get("/api/profile").json()["diet"] == "jain"
 
 
-def test_phone_app_logs_in_without_cookies(base_url):
-    body = {"email": "p@example.com", "password": "12345678", "profile": PROFILE, "in_app": True}
-    created = httpx.post(f"{base_url}/api/auth/signup", json=body, headers={"Origin": "capacitor://localhost"})
-    assert "set-cookie" not in created.headers
-    assert created.headers["access-control-allow-origin"] == "capacitor://localhost"
-    bearer = {"Authorization": f"Bearer {created.json()['session_token']}"}
-    assert httpx.get(f"{base_url}/api/profile", headers=bearer).json()["name"] == "Asha"
-    httpx.post(f"{base_url}/api/auth/logout", headers=bearer)
-    assert httpx.get(f"{base_url}/api/profile", headers=bearer).status_code == 401
-
-
 def test_other_websites_are_not_allowed(base_url):
     assert (
         "access-control-allow-origin"
@@ -207,16 +196,6 @@ def test_users_cannot_see_each_other(new_user):
     order_id = order(a)["order"]["order_id"]
     assert b.get(f"/api/orders/{order_id}").status_code == 404
     assert b.get("/api/orders").json() == [] and len(a.get("/api/orders").json()) == 1
-
-
-def test_schedule_lists_only_what_is_still_to_come(new_user):
-    user = new_user()
-    order_id = order(user)["order"]["order_id"]
-    age_order(order_id, 100)
-    steps = user.get(f"/api/orders/{order_id}/schedule").json()
-    assert [s["status"] for s in steps] == ["PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
-    user.post(f"/api/orders/{order_id}/cancel")
-    assert user.get(f"/api/orders/{order_id}/schedule").json() == []
 
 
 def test_live_tracking_streams_until_the_order_ends(new_user, monkeypatch):

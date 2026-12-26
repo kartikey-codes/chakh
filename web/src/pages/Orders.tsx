@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { orderCancelled } from "../native";
 import { Plate, PlateWithSteps } from "../plates";
 import type { Order } from "../types";
 import { clock, Header, rupees, Tick } from "../ui";
@@ -29,7 +28,6 @@ export function useLiveOrder(id: string): { order: Order | null; error: string; 
           for await (const update of api.follow(id)) {
             if (!current) return;
             setOrder(update);
-            if (update.status === "CANCELLED") orderCancelled(id);
             setError("");
             finished = ["DELIVERED", "CANCELLED"].includes(update.status);
           }
@@ -98,7 +96,7 @@ export function Track({ id }: { id: string }) {
           <div><dt>Order number</dt><dd>{order.order_id}</dd></div>
         </dl>
         {problem && <p className="error" role="alert">{problem}</p>}
-        {order.can_cancel && <button className="secondary" onClick={() => api.cancel(id).then((o) => { setOrder(o); orderCancelled(id); }, (e) => setProblem(e.message))}>Cancel order</button>}
+        {order.can_cancel && <button className="secondary" onClick={() => api.cancel(id).then(setOrder, (e) => setProblem(e.message))}>Cancel order</button>}
       </main>
     </>
   );

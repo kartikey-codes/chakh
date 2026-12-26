@@ -19,7 +19,7 @@ from .schemas import (
     CartItemIn,
     CartOut,
     EvalProfile,
-    LoginIn,
+    Login,
     LoginOut,
     Menu,
     OrderOut,
@@ -30,7 +30,6 @@ from .schemas import (
     Profile,
     SearchResult,
     Signup,
-    StatusEvent,
     Suggestions,
     TokenOut,
 )
@@ -45,11 +44,10 @@ def current_user(
     twiggy_session: Annotated[str | None, Cookie()] = None,
     authorization: Annotated[str | None, Header()] = None,
 ) -> User:
-    """The web app sends a session cookie. The phone app and scripts send a bearer token instead."""
+    """The web app sends a session cookie. Scripts send an MCP bearer token instead."""
     token = None
     if authorization and authorization.lower().startswith("bearer "):
-        bearer = authorization[7:].strip()
-        token = accounts.find_token(db, bearer, "session") or accounts.find_token(db, bearer, "mcp")
+        token = accounts.find_token(db, authorization[7:].strip(), "mcp")
     elif twiggy_session:
         token = accounts.find_token(db, twiggy_session, "session")
     if token is None:
@@ -60,15 +58,13 @@ def current_user(
 Me = Annotated[User, Depends(current_user)]
 
 
-def start_session(db: Session, response: Response, user: User, in_app: bool) -> LoginOut:
+def start_session(db: Session, response: Response, user: User) -> LoginOut:
     session = accounts.issue_token(db, user, "session", settings.session_days)
-    if in_app:
-        return LoginOut(profile=profile_out(user), session_token=session.token)
     response.set_cookie(
         COOKIE, session.token, max_age=settings.session_days * 86400,
         httponly=True, samesite="lax", secure=settings.is_https,
     )  # fmt: skip
-    return LoginOut(profile=profile_out(user), session_token=None)  # page scripts never see the web session
+    return LoginOut(profile=profile_out(user))  # the session itself is only in the cookie, hidden from page scripts
 
 
 def profile_out(user: User) -> Profile:
@@ -80,13 +76,13 @@ def profile_out(user: User) -> Profile:
 
 @router.post("/auth/signup", status_code=201)
 def signup(data: Signup, db: Db, response: Response) -> LoginOut:
-    return start_session(db, response, accounts.sign_up(db, data), data.in_app)
+    return start_session(db, response, accounts.sign_up(db, data))
 
 
 @router.post("/auth/login")
-def login(data: LoginIn, db: Db, response: Response) -> LoginOut:
+def login(data: Login, db: Db, response: Response) -> LoginOut:
     accounts.rate_limit(f"login:{data.email.lower()}", settings.login_attempts_per_minute)
-    return start_session(db, response, accounts.log_in(db, data.email, data.password), data.in_app)
+    return start_session(db, response, accounts.log_in(db, data.email, data.password))
 
 
 @router.post("/auth/logout", status_code=204)
@@ -94,11 +90,9 @@ def logout(
     db: Db,
     response: Response,
     twiggy_session: Annotated[str | None, Cookie()] = None,
-    authorization: Annotated[str, Header()] = "",
 ) -> None:
-    for token in (twiggy_session, authorization.removeprefix("Bearer ")):
-        if token:
-            accounts.revoke_token(db, token)
+    if twiggy_session:
+        accounts.revoke_token(db, twiggy_session)
     response.delete_cookie(COOKIE)
 
 
@@ -202,11 +196,6 @@ def list_orders(user: Me, db: Db) -> list[OrderOut]:
 @router.get("/orders/{order_id}")
 def track_order(order_id: str, user: Me, db: Db) -> OrderOut:
     return ordering.order_out(ordering.find_order(db, user, order_id))
-
-
-@router.get("/orders/{order_id}/schedule")
-def order_schedule(order_id: str, user: Me, db: Db) -> list[StatusEvent]:
-    return ordering.schedule(ordering.find_order(db, user, order_id))
 
 
 @router.get("/orders/{order_id}/events")

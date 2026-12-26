@@ -27,9 +27,6 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_base_url: str = "https://cloud.langfuse.com"  # the EU region; copy yours from the Langfuse settings page
 
-    # Origins of the web app when it runs inside a phone app (Capacitor) or a separate dev server
-    app_origins: list[str] = ["capacitor://localhost", "https://localhost", "http://localhost:5173"]
-
     # Login and tokens
     session_days: int = 7
     mcp_token_days: int = 30

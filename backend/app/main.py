@@ -3,7 +3,6 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -25,13 +24,6 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Chakh", lifespan=lifespan)
-# No allow_credentials: other origins must log in with a bearer token and never get the cookie.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.app_origins,
-    allow_methods=["*"],
-    allow_headers=["Authorization", "Content-Type"],
-)
 
 
 @app.exception_handler(Refused)

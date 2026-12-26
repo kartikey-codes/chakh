@@ -1,11 +1,6 @@
 // Every call to the server goes through this file.
 import type { Cart, ChatEvent, ChatMessage, Menu, Order, Placed, Preview, Profile, SearchResult, Suggestions } from "./types";
 
-// Empty on the web, where the server also serves this page. A phone app sets VITE_API_URL to the live server.
-const BASE = import.meta.env.VITE_API_URL ?? "";
-const IN_APP = BASE !== "";
-const TOKEN = "twiggy_session";
-
 export class ApiError extends Error {
   constructor(public code: string, message: string) {
     super(message);
@@ -15,13 +10,9 @@ export class ApiError extends Error {
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  // Browsers use a cookie that page scripts can't read. A phone app can't, so it keeps a token instead.
-  const token = IN_APP && localStorage.getItem(TOKEN);
-  if (token) headers.Authorization = `Bearer ${token}`;
-
   let response: Response;
   try {
-    response = await fetch(`${BASE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError("offline", "Can't reach Chakh. Check your connection and try again.");
   }
@@ -38,7 +29,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-/** Reads a stream of server-sent events. fetch is used because EventSource can't send a token or a body. */
+/** Reads a stream of server-sent events. fetch is used because EventSource can't send a body. */
 async function* events<T>(method: string, path: string, body?: unknown): AsyncGenerator<T> {
   const reader = (await request(method, path, body)).body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
@@ -55,22 +46,17 @@ async function* events<T>(method: string, path: string, body?: unknown): AsyncGe
   }
 }
 
-type Session = { profile: Profile; session_token: string | null };
-
-function remember({ profile, session_token }: Session): Profile {
-  if (session_token) localStorage.setItem(TOKEN, session_token);
-  return profile;
-}
+type Session = { profile: Profile };
 
 const query = (params: Record<string, string | number | boolean | undefined>) =>
   new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
 
 export const api = {
   signup: (email: string, password: string, profile: Profile) =>
-    call<Session>("POST", "/auth/signup", { email, password, profile, in_app: IN_APP }).then(remember),
+    call<Session>("POST", "/auth/signup", { email, password, profile }).then((s) => s.profile),
   login: (email: string, password: string) =>
-    call<Session>("POST", "/auth/login", { email, password, in_app: IN_APP }).then(remember),
-  logout: () => call<void>("POST", "/auth/logout").finally(() => localStorage.removeItem(TOKEN)),
+    call<Session>("POST", "/auth/login", { email, password }).then((s) => s.profile),
+  logout: () => call<void>("POST", "/auth/logout"),
   profile: () => call<Profile>("GET", "/profile"),
   saveProfile: (profile: Profile) => call<Profile>("PUT", "/profile", profile),
   mcpToken: () => call<{ token: string; expires_at: string }>("POST", "/mcp-token"),
@@ -87,7 +73,6 @@ export const api = {
   place: (confirmation_id: string) => call<Placed>("POST", "/orders", { confirmation_id }),
   orders: () => call<Order[]>("GET", "/orders"),
   cancel: (id: string) => call<Order>("POST", `/orders/${id}/cancel`),
-  schedule: (id: string) => call<Order["history"]>("GET", `/orders/${id}/schedule`),
   follow: (id: string) => events<Order>("GET", `/orders/${id}/events`),
 
   chat: () => call<ChatMessage[]>("GET", "/chat"),

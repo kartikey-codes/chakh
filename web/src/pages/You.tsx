@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { forgetNotifications } from "../native";
 import { useStore } from "../store";
 import type { Profile } from "../types";
 import { dietName, readable } from "../ui";
@@ -116,7 +115,7 @@ export function You() {
       <section className="stack">
         <h2>Order from Claude or Cursor</h2>
         <p className="muted">Connect Chakh to another assistant with this address and a private token. Your diet and allergies still apply there.</p>
-        <div className="token">{(import.meta.env.VITE_API_URL || location.origin) + "/mcp"}</div>
+        <div className="token">{location.origin + "/mcp"}</div>
         {token ? (
           <>
             <div className="token">{token}</div>
@@ -126,7 +125,7 @@ export function You() {
           <button className="secondary" onClick={() => api.mcpToken().then((t) => setToken(t.token), (e) => setNote({ ok: false, text: e.message }))}>Create a token</button>
         )}
       </section>
-      <button className="link" onClick={() => forgetNotifications().then(api.logout).finally(() => { setProfile(null); location.hash = "#/"; })}>Log out</button>
+      <button className="link" onClick={() => api.logout().finally(() => { setProfile(null); location.hash = "#/"; })}>Log out</button>
     </main>
   );
 }

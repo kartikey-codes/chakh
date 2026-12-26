@@ -7,7 +7,6 @@ export default defineConfig({
     react(),
     // Makes the site installable as an app on Android, iOS and desktop.
     VitePWA({
-      disable: !!process.env.VITE_API_URL, // the phone app carries its own files
       registerType: "autoUpdate",
       manifest: {
         name: "Chakh",

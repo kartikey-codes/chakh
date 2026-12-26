@@ -54,17 +54,12 @@ class Login(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
-class LoginIn(Login):
-    in_app: bool = Field(False, description="True inside the phone app, which can't use cookies")
-
-
-class Signup(LoginIn):
+class Signup(Login):
     profile: Profile
 
 
 class LoginOut(BaseModel):
     profile: Profile
-    session_token: str | None = Field(description="Only for the phone app: send it as a bearer token")
 
 
 class TokenOut(BaseModel):

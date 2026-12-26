@@ -245,11 +245,6 @@ def history(order: Order) -> list[StatusEvent]:
     return events
 
 
-def schedule(order: Order) -> list[StatusEvent]:
-    """What is still to come. The phone app sets its notifications from this."""
-    return [] if order.cancelled_at else [e for e in all_steps(order) if e.at > now()]
-
-
 def order_out(order: Order) -> OrderOut:
     events = history(order)
     status = events[-1].status

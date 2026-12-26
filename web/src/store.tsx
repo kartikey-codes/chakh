@@ -1,7 +1,6 @@
 // What several screens share: who is signed in, the cart and the conversation.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
-import { buzz, orderCancelled, orderPlaced } from "./native";
 import { Plate } from "./plates";
 import type { Cart, ChatMessage, Profile } from "./types";
 
@@ -18,6 +17,9 @@ type Store = {
   say: (text: string, spoken?: boolean) => Promise<void>;
   newChat: () => Promise<void>;
 };
+
+/** A short buzz, on phones that have it. */
+export const buzz = (ms = 10) => void navigator.vibrate?.(ms);
 
 const Context = createContext<Store>(null!);
 export const useStore = () => useContext(Context);
@@ -82,8 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const i = reply.tools.findIndex((t) => t.id === event.id);
           reply.tools[i] = { ...reply.tools[i], ok: event.ok, result: event.result };
           if (event.ok && event.name === "add_to_cart") setCart(event.result);
-          if (event.ok && event.name === "place_order" && event.result.order) orderPlaced(event.result.order);
-          if (event.ok && event.name === "cancel_order") orderCancelled(event.result.order_id);
+          if (event.ok && event.name === "place_order" && event.result.order) buzz(40);
         } else if (event.type === "error") setChatError(event.message);
         show();
       }
