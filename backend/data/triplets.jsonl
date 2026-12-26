@@ -1,0 +1,443 @@
+{"s": "Aloo Paratha", "p": "cuisine", "o": "North Indian"}
+{"s": "Aloo Paratha", "p": "diet", "o": "veg"}
+{"s": "Aloo Paratha", "p": "spice", "o": "medium"}
+{"s": "Aloo Paratha", "p": "contains_allergen", "o": "gluten"}
+{"s": "Aloo Paratha", "p": "contains_allergen", "o": "dairy"}
+{"s": "Aloo Paratha", "p": "made_with", "o": "potato"}
+{"s": "Aloo Paratha", "p": "made_with", "o": "wheat"}
+{"s": "Aloo Paratha", "p": "is_a", "o": "bread"}
+{"s": "Aloo Paratha", "p": "eaten_at", "o": "breakfast"}
+{"s": "Aloo Paratha", "p": "eaten_at", "o": "lunch"}
+{"s": "Aloo Paratha", "p": "eaten_at", "o": "dinner"}
+{"s": "Bhel Puri", "p": "cuisine", "o": "Street Food"}
+{"s": "Bhel Puri", "p": "diet", "o": "veg"}
+{"s": "Bhel Puri", "p": "spice", "o": "medium"}
+{"s": "Bhel Puri", "p": "contains_allergen", "o": "peanut"}
+{"s": "Bhel Puri", "p": "made_with", "o": "puffed_rice"}
+{"s": "Bhel Puri", "p": "made_with", "o": "potato"}
+{"s": "Bhel Puri", "p": "is_a", "o": "chaat"}
+{"s": "Bhel Puri", "p": "is_a", "o": "tangy"}
+{"s": "Bhel Puri", "p": "eaten_at", "o": "snack"}
+{"s": "Bhel Puri", "p": "often_has", "o": "papdi"}
+{"s": "Butter Chicken", "p": "cuisine", "o": "North Indian"}
+{"s": "Butter Chicken", "p": "diet", "o": "nonveg"}
+{"s": "Butter Chicken", "p": "spice", "o": "medium"}
+{"s": "Butter Chicken", "p": "contains_allergen", "o": "dairy"}
+{"s": "Butter Chicken", "p": "made_with", "o": "chicken"}
+{"s": "Butter Chicken", "p": "made_with", "o": "tomato"}
+{"s": "Butter Chicken", "p": "is_a", "o": "curry"}
+{"s": "Butter Chicken", "p": "is_a", "o": "creamy"}
+{"s": "Butter Chicken", "p": "eaten_at", "o": "lunch"}
+{"s": "Butter Chicken", "p": "eaten_at", "o": "dinner"}
+{"s": "Chettinad Chicken", "p": "cuisine", "o": "South Indian"}
+{"s": "Chettinad Chicken", "p": "diet", "o": "nonveg"}
+{"s": "Chettinad Chicken", "p": "spice", "o": "hot"}
+{"s": "Chettinad Chicken", "p": "made_with", "o": "chicken"}
+{"s": "Chettinad Chicken", "p": "is_a", "o": "curry"}
+{"s": "Chettinad Chicken", "p": "is_a", "o": "peppery"}
+{"s": "Chettinad Chicken", "p": "eaten_at", "o": "lunch"}
+{"s": "Chettinad Chicken", "p": "eaten_at", "o": "dinner"}
+{"s": "Chicken Kathi Roll", "p": "cuisine", "o": "Street Food"}
+{"s": "Chicken Kathi Roll", "p": "diet", "o": "nonveg"}
+{"s": "Chicken Kathi Roll", "p": "spice", "o": "hot"}
+{"s": "Chicken Kathi Roll", "p": "contains_allergen", "o": "gluten"}
+{"s": "Chicken Kathi Roll", "p": "contains_allergen", "o": "egg"}
+{"s": "Chicken Kathi Roll", "p": "made_with", "o": "chicken"}
+{"s": "Chicken Kathi Roll", "p": "made_with", "o": "wheat"}
+{"s": "Chicken Kathi Roll", "p": "is_a", "o": "roll"}
+{"s": "Chicken Kathi Roll", "p": "eaten_at", "o": "snack"}
+{"s": "Chicken Kathi Roll", "p": "eaten_at", "o": "lunch"}
+{"s": "Chicken Kathi Roll", "p": "eaten_at", "o": "dinner"}
+{"s": "Chilli Paneer", "p": "cuisine", "o": "Chinese"}
+{"s": "Chilli Paneer", "p": "diet", "o": "veg"}
+{"s": "Chilli Paneer", "p": "spice", "o": "hot"}
+{"s": "Chilli Paneer", "p": "contains_allergen", "o": "dairy"}
+{"s": "Chilli Paneer", "p": "contains_allergen", "o": "soy"}
+{"s": "Chilli Paneer", "p": "made_with", "o": "paneer"}
+{"s": "Chilli Paneer", "p": "is_a", "o": "stir_fry"}
+{"s": "Chilli Paneer", "p": "is_a", "o": "saucy"}
+{"s": "Chilli Paneer", "p": "eaten_at", "o": "snack"}
+{"s": "Chilli Paneer", "p": "eaten_at", "o": "dinner"}
+{"s": "Chilli Paneer", "p": "often_has", "o": "soy sauce"}
+{"s": "Chocolate Brownie", "p": "cuisine", "o": "Desserts"}
+{"s": "Chocolate Brownie", "p": "diet", "o": "egg"}
+{"s": "Chocolate Brownie", "p": "spice", "o": "mild"}
+{"s": "Chocolate Brownie", "p": "contains_allergen", "o": "egg"}
+{"s": "Chocolate Brownie", "p": "contains_allergen", "o": "gluten"}
+{"s": "Chocolate Brownie", "p": "contains_allergen", "o": "dairy"}
+{"s": "Chocolate Brownie", "p": "made_with", "o": "chocolate"}
+{"s": "Chocolate Brownie", "p": "is_a", "o": "cake"}
+{"s": "Chocolate Brownie", "p": "is_a", "o": "sweet"}
+{"s": "Chocolate Brownie", "p": "eaten_at", "o": "dessert"}
+{"s": "Chole Bhature", "p": "cuisine", "o": "North Indian"}
+{"s": "Chole Bhature", "p": "diet", "o": "veg"}
+{"s": "Chole Bhature", "p": "spice", "o": "hot"}
+{"s": "Chole Bhature", "p": "contains_allergen", "o": "gluten"}
+{"s": "Chole Bhature", "p": "made_with", "o": "chickpea"}
+{"s": "Chole Bhature", "p": "made_with", "o": "wheat"}
+{"s": "Chole Bhature", "p": "is_a", "o": "bread"}
+{"s": "Chole Bhature", "p": "is_a", "o": "curry"}
+{"s": "Chole Bhature", "p": "eaten_at", "o": "breakfast"}
+{"s": "Chole Bhature", "p": "eaten_at", "o": "lunch"}
+{"s": "Crab Masala", "p": "cuisine", "o": "Seafood"}
+{"s": "Crab Masala", "p": "diet", "o": "nonveg"}
+{"s": "Crab Masala", "p": "spice", "o": "hot"}
+{"s": "Crab Masala", "p": "contains_allergen", "o": "shellfish"}
+{"s": "Crab Masala", "p": "made_with", "o": "crab"}
+{"s": "Crab Masala", "p": "is_a", "o": "curry"}
+{"s": "Crab Masala", "p": "is_a", "o": "coastal"}
+{"s": "Crab Masala", "p": "eaten_at", "o": "lunch"}
+{"s": "Crab Masala", "p": "eaten_at", "o": "dinner"}
+{"s": "Dabeli", "p": "cuisine", "o": "Street Food"}
+{"s": "Dabeli", "p": "diet", "o": "veg"}
+{"s": "Dabeli", "p": "spice", "o": "medium"}
+{"s": "Dabeli", "p": "contains_allergen", "o": "peanut"}
+{"s": "Dabeli", "p": "contains_allergen", "o": "gluten"}
+{"s": "Dabeli", "p": "made_with", "o": "potato"}
+{"s": "Dabeli", "p": "made_with", "o": "bread"}
+{"s": "Dabeli", "p": "is_a", "o": "street_bun"}
+{"s": "Dabeli", "p": "is_a", "o": "tangy"}
+{"s": "Dabeli", "p": "eaten_at", "o": "snack"}
+{"s": "Dal Makhani", "p": "cuisine", "o": "North Indian"}
+{"s": "Dal Makhani", "p": "diet", "o": "veg"}
+{"s": "Dal Makhani", "p": "spice", "o": "mild"}
+{"s": "Dal Makhani", "p": "contains_allergen", "o": "dairy"}
+{"s": "Dal Makhani", "p": "made_with", "o": "lentil"}
+{"s": "Dal Makhani", "p": "is_a", "o": "curry"}
+{"s": "Dal Makhani", "p": "is_a", "o": "creamy"}
+{"s": "Dal Makhani", "p": "eaten_at", "o": "lunch"}
+{"s": "Dal Makhani", "p": "eaten_at", "o": "dinner"}
+{"s": "Egg Biryani", "p": "cuisine", "o": "Biryani"}
+{"s": "Egg Biryani", "p": "diet", "o": "egg"}
+{"s": "Egg Biryani", "p": "spice", "o": "medium"}
+{"s": "Egg Biryani", "p": "contains_allergen", "o": "egg"}
+{"s": "Egg Biryani", "p": "made_with", "o": "egg"}
+{"s": "Egg Biryani", "p": "made_with", "o": "rice"}
+{"s": "Egg Biryani", "p": "is_a", "o": "biryani"}
+{"s": "Egg Biryani", "p": "eaten_at", "o": "lunch"}
+{"s": "Egg Biryani", "p": "eaten_at", "o": "dinner"}
+{"s": "Egg Fried Rice", "p": "cuisine", "o": "Chinese"}
+{"s": "Egg Fried Rice", "p": "diet", "o": "egg"}
+{"s": "Egg Fried Rice", "p": "spice", "o": "medium"}
+{"s": "Egg Fried Rice", "p": "contains_allergen", "o": "egg"}
+{"s": "Egg Fried Rice", "p": "contains_allergen", "o": "soy"}
+{"s": "Egg Fried Rice", "p": "made_with", "o": "egg"}
+{"s": "Egg Fried Rice", "p": "made_with", "o": "rice"}
+{"s": "Egg Fried Rice", "p": "is_a", "o": "fried_rice"}
+{"s": "Egg Fried Rice", "p": "eaten_at", "o": "lunch"}
+{"s": "Egg Fried Rice", "p": "eaten_at", "o": "dinner"}
+{"s": "Egg Fried Rice", "p": "often_has", "o": "soy sauce"}
+{"s": "Fish Fry", "p": "cuisine", "o": "Seafood"}
+{"s": "Fish Fry", "p": "diet", "o": "nonveg"}
+{"s": "Fish Fry", "p": "spice", "o": "medium"}
+{"s": "Fish Fry", "p": "made_with", "o": "fish"}
+{"s": "Fish Fry", "p": "is_a", "o": "fried"}
+{"s": "Fish Fry", "p": "is_a", "o": "coastal"}
+{"s": "Fish Fry", "p": "eaten_at", "o": "snack"}
+{"s": "Fish Fry", "p": "eaten_at", "o": "lunch"}
+{"s": "Fish Fry", "p": "eaten_at", "o": "dinner"}
+{"s": "Fruit Custard", "p": "cuisine", "o": "Desserts"}
+{"s": "Fruit Custard", "p": "diet", "o": "veg"}
+{"s": "Fruit Custard", "p": "spice", "o": "mild"}
+{"s": "Fruit Custard", "p": "contains_allergen", "o": "dairy"}
+{"s": "Fruit Custard", "p": "made_with", "o": "fruit"}
+{"s": "Fruit Custard", "p": "made_with", "o": "milk"}
+{"s": "Fruit Custard", "p": "is_a", "o": "pudding"}
+{"s": "Fruit Custard", "p": "is_a", "o": "sweet"}
+{"s": "Fruit Custard", "p": "eaten_at", "o": "dessert"}
+{"s": "Grilled Chicken Bowl", "p": "cuisine", "o": "Healthy"}
+{"s": "Grilled Chicken Bowl", "p": "diet", "o": "nonveg"}
+{"s": "Grilled Chicken Bowl", "p": "spice", "o": "mild"}
+{"s": "Grilled Chicken Bowl", "p": "made_with", "o": "chicken"}
+{"s": "Grilled Chicken Bowl", "p": "is_a", "o": "bowl"}
+{"s": "Grilled Chicken Bowl", "p": "is_a", "o": "light"}
+{"s": "Grilled Chicken Bowl", "p": "eaten_at", "o": "lunch"}
+{"s": "Grilled Chicken Bowl", "p": "eaten_at", "o": "dinner"}
+{"s": "Gulab Jamun", "p": "cuisine", "o": "Desserts"}
+{"s": "Gulab Jamun", "p": "diet", "o": "veg"}
+{"s": "Gulab Jamun", "p": "spice", "o": "mild"}
+{"s": "Gulab Jamun", "p": "contains_allergen", "o": "dairy"}
+{"s": "Gulab Jamun", "p": "contains_allergen", "o": "gluten"}
+{"s": "Gulab Jamun", "p": "made_with", "o": "milk"}
+{"s": "Gulab Jamun", "p": "is_a", "o": "syrupy"}
+{"s": "Gulab Jamun", "p": "is_a", "o": "sweet"}
+{"s": "Gulab Jamun", "p": "eaten_at", "o": "dessert"}
+{"s": "Hyderabadi Chicken Biryani", "p": "cuisine", "o": "Biryani"}
+{"s": "Hyderabadi Chicken Biryani", "p": "diet", "o": "nonveg"}
+{"s": "Hyderabadi Chicken Biryani", "p": "spice", "o": "hot"}
+{"s": "Hyderabadi Chicken Biryani", "p": "made_with", "o": "chicken"}
+{"s": "Hyderabadi Chicken Biryani", "p": "made_with", "o": "rice"}
+{"s": "Hyderabadi Chicken Biryani", "p": "is_a", "o": "biryani"}
+{"s": "Hyderabadi Chicken Biryani", "p": "eaten_at", "o": "lunch"}
+{"s": "Hyderabadi Chicken Biryani", "p": "eaten_at", "o": "dinner"}
+{"s": "Idli Sambar", "p": "cuisine", "o": "South Indian"}
+{"s": "Idli Sambar", "p": "diet", "o": "veg"}
+{"s": "Idli Sambar", "p": "spice", "o": "mild"}
+{"s": "Idli Sambar", "p": "made_with", "o": "rice"}
+{"s": "Idli Sambar", "p": "made_with", "o": "lentil"}
+{"s": "Idli Sambar", "p": "is_a", "o": "steamed"}
+{"s": "Idli Sambar", "p": "is_a", "o": "light"}
+{"s": "Idli Sambar", "p": "eaten_at", "o": "breakfast"}
+{"s": "Idli Sambar", "p": "eaten_at", "o": "snack"}
+{"s": "Jeera Rice", "p": "cuisine", "o": "North Indian"}
+{"s": "Jeera Rice", "p": "diet", "o": "veg"}
+{"s": "Jeera Rice", "p": "spice", "o": "mild"}
+{"s": "Jeera Rice", "p": "made_with", "o": "rice"}
+{"s": "Jeera Rice", "p": "is_a", "o": "plain_rice"}
+{"s": "Jeera Rice", "p": "eaten_at", "o": "lunch"}
+{"s": "Jeera Rice", "p": "eaten_at", "o": "dinner"}
+{"s": "Kadai Paneer", "p": "cuisine", "o": "North Indian"}
+{"s": "Kadai Paneer", "p": "diet", "o": "veg"}
+{"s": "Kadai Paneer", "p": "spice", "o": "hot"}
+{"s": "Kadai Paneer", "p": "contains_allergen", "o": "dairy"}
+{"s": "Kadai Paneer", "p": "made_with", "o": "paneer"}
+{"s": "Kadai Paneer", "p": "made_with", "o": "capsicum"}
+{"s": "Kadai Paneer", "p": "is_a", "o": "curry"}
+{"s": "Kadai Paneer", "p": "eaten_at", "o": "lunch"}
+{"s": "Kadai Paneer", "p": "eaten_at", "o": "dinner"}
+{"s": "Kung Pao Chicken", "p": "cuisine", "o": "Chinese"}
+{"s": "Kung Pao Chicken", "p": "diet", "o": "nonveg"}
+{"s": "Kung Pao Chicken", "p": "spice", "o": "hot"}
+{"s": "Kung Pao Chicken", "p": "contains_allergen", "o": "peanut"}
+{"s": "Kung Pao Chicken", "p": "contains_allergen", "o": "soy"}
+{"s": "Kung Pao Chicken", "p": "made_with", "o": "chicken"}
+{"s": "Kung Pao Chicken", "p": "is_a", "o": "stir_fry"}
+{"s": "Kung Pao Chicken", "p": "is_a", "o": "saucy"}
+{"s": "Kung Pao Chicken", "p": "eaten_at", "o": "lunch"}
+{"s": "Kung Pao Chicken", "p": "eaten_at", "o": "dinner"}
+{"s": "Kung Pao Chicken", "p": "often_has", "o": "soy sauce"}
+{"s": "Lemon Rice", "p": "cuisine", "o": "South Indian"}
+{"s": "Lemon Rice", "p": "diet", "o": "veg"}
+{"s": "Lemon Rice", "p": "spice", "o": "mild"}
+{"s": "Lemon Rice", "p": "contains_allergen", "o": "peanut"}
+{"s": "Lemon Rice", "p": "made_with", "o": "rice"}
+{"s": "Lemon Rice", "p": "is_a", "o": "plain_rice"}
+{"s": "Lemon Rice", "p": "is_a", "o": "tangy"}
+{"s": "Lemon Rice", "p": "eaten_at", "o": "breakfast"}
+{"s": "Lemon Rice", "p": "eaten_at", "o": "lunch"}
+{"s": "Masala Dosa", "p": "cuisine", "o": "South Indian"}
+{"s": "Masala Dosa", "p": "diet", "o": "veg"}
+{"s": "Masala Dosa", "p": "spice", "o": "medium"}
+{"s": "Masala Dosa", "p": "made_with", "o": "rice"}
+{"s": "Masala Dosa", "p": "made_with", "o": "lentil"}
+{"s": "Masala Dosa", "p": "made_with", "o": "potato"}
+{"s": "Masala Dosa", "p": "is_a", "o": "dosa"}
+{"s": "Masala Dosa", "p": "is_a", "o": "crisp"}
+{"s": "Masala Dosa", "p": "eaten_at", "o": "breakfast"}
+{"s": "Masala Dosa", "p": "eaten_at", "o": "snack"}
+{"s": "Masala Dosa", "p": "eaten_at", "o": "dinner"}
+{"s": "Medu Vada", "p": "cuisine", "o": "South Indian"}
+{"s": "Medu Vada", "p": "diet", "o": "veg"}
+{"s": "Medu Vada", "p": "spice", "o": "mild"}
+{"s": "Medu Vada", "p": "made_with", "o": "lentil"}
+{"s": "Medu Vada", "p": "is_a", "o": "fried"}
+{"s": "Medu Vada", "p": "is_a", "o": "crisp"}
+{"s": "Medu Vada", "p": "eaten_at", "o": "breakfast"}
+{"s": "Medu Vada", "p": "eaten_at", "o": "snack"}
+{"s": "Millet Khichdi", "p": "cuisine", "o": "Healthy"}
+{"s": "Millet Khichdi", "p": "diet", "o": "veg"}
+{"s": "Millet Khichdi", "p": "spice", "o": "mild"}
+{"s": "Millet Khichdi", "p": "made_with", "o": "millet"}
+{"s": "Millet Khichdi", "p": "made_with", "o": "lentil"}
+{"s": "Millet Khichdi", "p": "is_a", "o": "one_pot"}
+{"s": "Millet Khichdi", "p": "is_a", "o": "light"}
+{"s": "Millet Khichdi", "p": "eaten_at", "o": "lunch"}
+{"s": "Millet Khichdi", "p": "eaten_at", "o": "dinner"}
+{"s": "Mutton Biryani", "p": "cuisine", "o": "Biryani"}
+{"s": "Mutton Biryani", "p": "diet", "o": "nonveg"}
+{"s": "Mutton Biryani", "p": "spice", "o": "hot"}
+{"s": "Mutton Biryani", "p": "made_with", "o": "mutton"}
+{"s": "Mutton Biryani", "p": "made_with", "o": "rice"}
+{"s": "Mutton Biryani", "p": "is_a", "o": "biryani"}
+{"s": "Mutton Biryani", "p": "eaten_at", "o": "lunch"}
+{"s": "Mutton Biryani", "p": "eaten_at", "o": "dinner"}
+{"s": "Mysore Masala Dosa", "p": "cuisine", "o": "South Indian"}
+{"s": "Mysore Masala Dosa", "p": "diet", "o": "veg"}
+{"s": "Mysore Masala Dosa", "p": "spice", "o": "hot"}
+{"s": "Mysore Masala Dosa", "p": "made_with", "o": "rice"}
+{"s": "Mysore Masala Dosa", "p": "made_with", "o": "lentil"}
+{"s": "Mysore Masala Dosa", "p": "made_with", "o": "potato"}
+{"s": "Mysore Masala Dosa", "p": "is_a", "o": "dosa"}
+{"s": "Mysore Masala Dosa", "p": "is_a", "o": "crisp"}
+{"s": "Mysore Masala Dosa", "p": "eaten_at", "o": "breakfast"}
+{"s": "Mysore Masala Dosa", "p": "eaten_at", "o": "snack"}
+{"s": "Mysore Masala Dosa", "p": "eaten_at", "o": "dinner"}
+{"s": "Paneer Biryani", "p": "cuisine", "o": "Biryani"}
+{"s": "Paneer Biryani", "p": "diet", "o": "veg"}
+{"s": "Paneer Biryani", "p": "spice", "o": "hot"}
+{"s": "Paneer Biryani", "p": "contains_allergen", "o": "dairy"}
+{"s": "Paneer Biryani", "p": "contains_allergen", "o": "tree_nut"}
+{"s": "Paneer Biryani", "p": "made_with", "o": "paneer"}
+{"s": "Paneer Biryani", "p": "made_with", "o": "rice"}
+{"s": "Paneer Biryani", "p": "is_a", "o": "biryani"}
+{"s": "Paneer Biryani", "p": "eaten_at", "o": "lunch"}
+{"s": "Paneer Biryani", "p": "eaten_at", "o": "dinner"}
+{"s": "Paneer Butter Masala", "p": "cuisine", "o": "North Indian"}
+{"s": "Paneer Butter Masala", "p": "diet", "o": "veg"}
+{"s": "Paneer Butter Masala", "p": "spice", "o": "medium"}
+{"s": "Paneer Butter Masala", "p": "contains_allergen", "o": "dairy"}
+{"s": "Paneer Butter Masala", "p": "made_with", "o": "paneer"}
+{"s": "Paneer Butter Masala", "p": "made_with", "o": "tomato"}
+{"s": "Paneer Butter Masala", "p": "is_a", "o": "curry"}
+{"s": "Paneer Butter Masala", "p": "is_a", "o": "creamy"}
+{"s": "Paneer Butter Masala", "p": "eaten_at", "o": "lunch"}
+{"s": "Paneer Butter Masala", "p": "eaten_at", "o": "dinner"}
+{"s": "Paneer Tikka Salad", "p": "cuisine", "o": "Healthy"}
+{"s": "Paneer Tikka Salad", "p": "diet", "o": "veg"}
+{"s": "Paneer Tikka Salad", "p": "spice", "o": "medium"}
+{"s": "Paneer Tikka Salad", "p": "contains_allergen", "o": "dairy"}
+{"s": "Paneer Tikka Salad", "p": "made_with", "o": "paneer"}
+{"s": "Paneer Tikka Salad", "p": "is_a", "o": "salad"}
+{"s": "Paneer Tikka Salad", "p": "is_a", "o": "light"}
+{"s": "Paneer Tikka Salad", "p": "eaten_at", "o": "lunch"}
+{"s": "Paneer Tikka Salad", "p": "eaten_at", "o": "dinner"}
+{"s": "Pani Puri", "p": "cuisine", "o": "Street Food"}
+{"s": "Pani Puri", "p": "diet", "o": "veg"}
+{"s": "Pani Puri", "p": "spice", "o": "hot"}
+{"s": "Pani Puri", "p": "contains_allergen", "o": "gluten"}
+{"s": "Pani Puri", "p": "made_with", "o": "potato"}
+{"s": "Pani Puri", "p": "made_with", "o": "wheat"}
+{"s": "Pani Puri", "p": "is_a", "o": "chaat"}
+{"s": "Pani Puri", "p": "is_a", "o": "tangy"}
+{"s": "Pani Puri", "p": "is_a", "o": "crisp"}
+{"s": "Pani Puri", "p": "eaten_at", "o": "snack"}
+{"s": "Pav Bhaji", "p": "cuisine", "o": "Street Food"}
+{"s": "Pav Bhaji", "p": "diet", "o": "veg"}
+{"s": "Pav Bhaji", "p": "spice", "o": "hot"}
+{"s": "Pav Bhaji", "p": "contains_allergen", "o": "gluten"}
+{"s": "Pav Bhaji", "p": "contains_allergen", "o": "dairy"}
+{"s": "Pav Bhaji", "p": "made_with", "o": "potato"}
+{"s": "Pav Bhaji", "p": "made_with", "o": "bread"}
+{"s": "Pav Bhaji", "p": "is_a", "o": "street_bun"}
+{"s": "Pav Bhaji", "p": "is_a", "o": "saucy"}
+{"s": "Pav Bhaji", "p": "eaten_at", "o": "snack"}
+{"s": "Pav Bhaji", "p": "eaten_at", "o": "dinner"}
+{"s": "Peanut Chikki", "p": "cuisine", "o": "Desserts"}
+{"s": "Peanut Chikki", "p": "diet", "o": "veg"}
+{"s": "Peanut Chikki", "p": "spice", "o": "mild"}
+{"s": "Peanut Chikki", "p": "contains_allergen", "o": "peanut"}
+{"s": "Peanut Chikki", "p": "made_with", "o": "peanut"}
+{"s": "Peanut Chikki", "p": "made_with", "o": "jaggery"}
+{"s": "Peanut Chikki", "p": "is_a", "o": "brittle"}
+{"s": "Peanut Chikki", "p": "is_a", "o": "sweet"}
+{"s": "Peanut Chikki", "p": "eaten_at", "o": "snack"}
+{"s": "Peanut Chikki", "p": "eaten_at", "o": "dessert"}
+{"s": "Prawn Curry", "p": "cuisine", "o": "Seafood"}
+{"s": "Prawn Curry", "p": "diet", "o": "nonveg"}
+{"s": "Prawn Curry", "p": "spice", "o": "hot"}
+{"s": "Prawn Curry", "p": "contains_allergen", "o": "shellfish"}
+{"s": "Prawn Curry", "p": "made_with", "o": "prawn"}
+{"s": "Prawn Curry", "p": "is_a", "o": "curry"}
+{"s": "Prawn Curry", "p": "is_a", "o": "coastal"}
+{"s": "Prawn Curry", "p": "eaten_at", "o": "lunch"}
+{"s": "Prawn Curry", "p": "eaten_at", "o": "dinner"}
+{"s": "Quinoa Salad", "p": "cuisine", "o": "Healthy"}
+{"s": "Quinoa Salad", "p": "diet", "o": "veg"}
+{"s": "Quinoa Salad", "p": "spice", "o": "mild"}
+{"s": "Quinoa Salad", "p": "contains_allergen", "o": "tree_nut"}
+{"s": "Quinoa Salad", "p": "made_with", "o": "quinoa"}
+{"s": "Quinoa Salad", "p": "is_a", "o": "salad"}
+{"s": "Quinoa Salad", "p": "is_a", "o": "light"}
+{"s": "Quinoa Salad", "p": "eaten_at", "o": "lunch"}
+{"s": "Quinoa Salad", "p": "eaten_at", "o": "dinner"}
+{"s": "Rasmalai", "p": "cuisine", "o": "Desserts"}
+{"s": "Rasmalai", "p": "diet", "o": "veg"}
+{"s": "Rasmalai", "p": "spice", "o": "mild"}
+{"s": "Rasmalai", "p": "contains_allergen", "o": "dairy"}
+{"s": "Rasmalai", "p": "contains_allergen", "o": "tree_nut"}
+{"s": "Rasmalai", "p": "made_with", "o": "milk"}
+{"s": "Rasmalai", "p": "is_a", "o": "syrupy"}
+{"s": "Rasmalai", "p": "is_a", "o": "sweet"}
+{"s": "Rasmalai", "p": "eaten_at", "o": "dessert"}
+{"s": "Rava Upma", "p": "cuisine", "o": "South Indian"}
+{"s": "Rava Upma", "p": "diet", "o": "veg"}
+{"s": "Rava Upma", "p": "spice", "o": "mild"}
+{"s": "Rava Upma", "p": "contains_allergen", "o": "gluten"}
+{"s": "Rava Upma", "p": "contains_allergen", "o": "tree_nut"}
+{"s": "Rava Upma", "p": "made_with", "o": "semolina"}
+{"s": "Rava Upma", "p": "is_a", "o": "one_pot"}
+{"s": "Rava Upma", "p": "is_a", "o": "light"}
+{"s": "Rava Upma", "p": "eaten_at", "o": "breakfast"}
+{"s": "Rogan Josh", "p": "cuisine", "o": "North Indian"}
+{"s": "Rogan Josh", "p": "diet", "o": "nonveg"}
+{"s": "Rogan Josh", "p": "spice", "o": "medium"}
+{"s": "Rogan Josh", "p": "made_with", "o": "mutton"}
+{"s": "Rogan Josh", "p": "is_a", "o": "curry"}
+{"s": "Rogan Josh", "p": "eaten_at", "o": "lunch"}
+{"s": "Rogan Josh", "p": "eaten_at", "o": "dinner"}
+{"s": "Schezwan Fried Rice", "p": "cuisine", "o": "Chinese"}
+{"s": "Schezwan Fried Rice", "p": "diet", "o": "veg"}
+{"s": "Schezwan Fried Rice", "p": "spice", "o": "hot"}
+{"s": "Schezwan Fried Rice", "p": "contains_allergen", "o": "soy"}
+{"s": "Schezwan Fried Rice", "p": "made_with", "o": "rice"}
+{"s": "Schezwan Fried Rice", "p": "is_a", "o": "fried_rice"}
+{"s": "Schezwan Fried Rice", "p": "is_a", "o": "saucy"}
+{"s": "Schezwan Fried Rice", "p": "eaten_at", "o": "lunch"}
+{"s": "Schezwan Fried Rice", "p": "eaten_at", "o": "dinner"}
+{"s": "Schezwan Fried Rice", "p": "often_has", "o": "soy sauce"}
+{"s": "Sprouts Chaat", "p": "cuisine", "o": "Healthy"}
+{"s": "Sprouts Chaat", "p": "diet", "o": "veg"}
+{"s": "Sprouts Chaat", "p": "spice", "o": "medium"}
+{"s": "Sprouts Chaat", "p": "made_with", "o": "sprouts"}
+{"s": "Sprouts Chaat", "p": "is_a", "o": "chaat"}
+{"s": "Sprouts Chaat", "p": "is_a", "o": "light"}
+{"s": "Sprouts Chaat", "p": "is_a", "o": "tangy"}
+{"s": "Sprouts Chaat", "p": "eaten_at", "o": "breakfast"}
+{"s": "Sprouts Chaat", "p": "eaten_at", "o": "snack"}
+{"s": "Vada Pav", "p": "cuisine", "o": "Street Food"}
+{"s": "Vada Pav", "p": "diet", "o": "veg"}
+{"s": "Vada Pav", "p": "spice", "o": "medium"}
+{"s": "Vada Pav", "p": "contains_allergen", "o": "gluten"}
+{"s": "Vada Pav", "p": "contains_allergen", "o": "peanut"}
+{"s": "Vada Pav", "p": "made_with", "o": "potato"}
+{"s": "Vada Pav", "p": "made_with", "o": "bread"}
+{"s": "Vada Pav", "p": "is_a", "o": "street_bun"}
+{"s": "Vada Pav", "p": "is_a", "o": "fried"}
+{"s": "Vada Pav", "p": "eaten_at", "o": "breakfast"}
+{"s": "Vada Pav", "p": "eaten_at", "o": "snack"}
+{"s": "Veg Dum Biryani", "p": "cuisine", "o": "Biryani"}
+{"s": "Veg Dum Biryani", "p": "diet", "o": "veg"}
+{"s": "Veg Dum Biryani", "p": "spice", "o": "hot"}
+{"s": "Veg Dum Biryani", "p": "contains_allergen", "o": "tree_nut"}
+{"s": "Veg Dum Biryani", "p": "made_with", "o": "vegetables"}
+{"s": "Veg Dum Biryani", "p": "made_with", "o": "rice"}
+{"s": "Veg Dum Biryani", "p": "is_a", "o": "biryani"}
+{"s": "Veg Dum Biryani", "p": "eaten_at", "o": "lunch"}
+{"s": "Veg Dum Biryani", "p": "eaten_at", "o": "dinner"}
+{"s": "Veg Hakka Noodles", "p": "cuisine", "o": "Chinese"}
+{"s": "Veg Hakka Noodles", "p": "diet", "o": "veg"}
+{"s": "Veg Hakka Noodles", "p": "spice", "o": "medium"}
+{"s": "Veg Hakka Noodles", "p": "contains_allergen", "o": "gluten"}
+{"s": "Veg Hakka Noodles", "p": "contains_allergen", "o": "soy"}
+{"s": "Veg Hakka Noodles", "p": "made_with", "o": "vegetables"}
+{"s": "Veg Hakka Noodles", "p": "made_with", "o": "noodles"}
+{"s": "Veg Hakka Noodles", "p": "is_a", "o": "stir_fry"}
+{"s": "Veg Hakka Noodles", "p": "eaten_at", "o": "lunch"}
+{"s": "Veg Hakka Noodles", "p": "eaten_at", "o": "dinner"}
+{"s": "Veg Hakka Noodles", "p": "often_has", "o": "soy sauce"}
+{"s": "Veg Manchurian", "p": "cuisine", "o": "Chinese"}
+{"s": "Veg Manchurian", "p": "diet", "o": "veg"}
+{"s": "Veg Manchurian", "p": "spice", "o": "medium"}
+{"s": "Veg Manchurian", "p": "contains_allergen", "o": "gluten"}
+{"s": "Veg Manchurian", "p": "contains_allergen", "o": "soy"}
+{"s": "Veg Manchurian", "p": "made_with", "o": "vegetables"}
+{"s": "Veg Manchurian", "p": "is_a", "o": "saucy"}
+{"s": "Veg Manchurian", "p": "is_a", "o": "fried"}
+{"s": "Veg Manchurian", "p": "eaten_at", "o": "snack"}
+{"s": "Veg Manchurian", "p": "eaten_at", "o": "dinner"}
+{"s": "Veg Manchurian", "p": "often_has", "o": "soy sauce"}
+{"s": "Veg Thali (Coastal)", "p": "cuisine", "o": "Seafood"}
+{"s": "Veg Thali (Coastal)", "p": "diet", "o": "veg"}
+{"s": "Veg Thali (Coastal)", "p": "spice", "o": "medium"}
+{"s": "Veg Thali (Coastal)", "p": "contains_allergen", "o": "dairy"}
+{"s": "Veg Thali (Coastal)", "p": "made_with", "o": "rice"}
+{"s": "Veg Thali (Coastal)", "p": "made_with", "o": "vegetables"}
+{"s": "Veg Thali (Coastal)", "p": "made_with", "o": "coconut"}
+{"s": "Veg Thali (Coastal)", "p": "is_a", "o": "thali"}
+{"s": "Veg Thali (Coastal)", "p": "is_a", "o": "coastal"}
+{"s": "Veg Thali (Coastal)", "p": "eaten_at", "o": "lunch"}
+{"s": "Veg Thali (Coastal)", "p": "eaten_at", "o": "dinner"}
+{"s": "papdi", "p": "usually_contains", "o": "gluten"}
+{"s": "papdi", "p": "source", "o": "https://en.wikipedia.org/wiki/Papri_chaat"}
+{"s": "soy sauce", "p": "usually_contains", "o": "gluten"}
+{"s": "soy sauce", "p": "source", "o": "https://coeliac.org.uk/frequently-asked-questions/is-chinese-soy-sauce-gluten-free"}
