@@ -7,6 +7,8 @@ import { OrderCard } from "./Orders";
 
 /** What one tool call did, in plain words. Built only from what the tool was asked and what it returned. */
 function describe({ name, args, ok, result }: ToolStep): string {
+  // Written for the model, not for the user.
+  if (typeof result === "string" && result.startsWith("[needs_user_yes]")) return "Stopped to ask you first";
   if (ok === false) return typeof result === "string" ? result.replace(/^.*?\[\w+(:\w+)?\] /, "") : "That step was refused";
   const filters = [
     args.query ?? args.like ?? args.cuisine,

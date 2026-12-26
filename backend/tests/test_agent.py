@@ -3,7 +3,7 @@ import json
 import pytest
 
 from app import llm
-from app.agent import is_yes
+from app.agent import claims_free_of_allergen, is_ok_to_go_over, is_too_vague, is_yes, language_note
 from tests.fake_model import call
 
 
@@ -95,7 +95,7 @@ def test_order_in_two_turns(new_user, model):
 
     model.script = ["Placed!"]
     events = say(user, "yes")
-    assert [e["type"] for e in events] == ["tool_call", "tool_result", "text", "done"]  # placed before the model spoke
+    assert [e["type"] for e in events] == ["tool_call", "tool_result", "text", "text", "done"]  # placed first
     assert '"status": "placed"' in model.requests[-1]["messages"][0]["content"]
     assert placed_total(user) == [686]
     chat = user.get("/api/chat").json()
@@ -124,7 +124,9 @@ def test_model_cannot_mistake_another_reply_for_yes(new_user, model):
         model.script = [[call("place_order", confirmation_id=confirmation_id)], "Shall I?"]
         assert not results(say(user, reply))["place_order"]["ok"]
     assert user.get("/api/orders").json() == []
-    model.script = ["Placed"]  # the questions kept the preview open
+    model.script = [[call("preview_order")], "It is a dosa. Shall I order it?"]
+    say(user, "what is in it?")
+    model.script = ["Placed"]
     assert results(say(user, "ok yes"))["place_order"]["ok"]
 
 
@@ -249,8 +251,8 @@ def test_allergy_said_after_the_dish_was_added(new_user, model):
     say(user, "lemon rice")
     model.script = ["Shall I order it?"]  # the model ignores the allergy
     say(user, "that's fine, I have a peanut allergy")
-    model.script = ["Sorry"]
-    assert "[unsafe_cart]" in results(say(user, "yes"))["place_order"]["result"]
+    model.script = [[call("preview_order")], "Sorry"]
+    assert "[unsafe_cart]" in results(say(user, "yes"))["preview_order"]["result"]
     assert user.get("/api/orders").json() == []
 
 
@@ -302,3 +304,106 @@ def test_new_limit_cancels_an_open_preview_and_ends_with_the_order(new_user, mod
     assert placed_total(user) == [343]
     model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I?"]
     assert results(say(user, "another dosa"))["preview_order"]["result"]["status"] == "ready"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("go over the limit of 500", True), ("yes, go over my budget", True), ("ok exceed the budget this time", True),
+        ("yes", True), ("you can go over the limit", True), ("don't go over the limit", False),
+        ("go over the menu", False),
+        ("can you go over the limit?", False),
+        ("go over the limit and add a lassi", False), ("no", False),
+    ],
+)  # fmt: skip
+def test_agreeing_to_go_over_the_limit(text, expected):
+    assert is_ok_to_go_over(text) == expected
+
+
+def test_going_over_the_limit_never_places_the_order(new_user, model):
+    user = new_user(budget=300)
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "₹343 is over ₹300. OK?"]
+    say(user, "a mysore dosa")
+    model.script = [[call("preview_order", approved_total=343)], "Shall I order?"]
+    assert results(say(user, "go over the limit of 300"))["preview_order"]["result"]["status"] == "ready"
+    model.script = ["Shall I order?"]
+    assert "place_order" not in results(say(user, "go over the limit"))
+    assert user.get("/api/orders").json() == []
+
+
+@pytest.mark.parametrize(
+    "text, vague",
+    [
+        ("something nice", True), ("I'm hungry", True), ("order me some good food please", True),
+        ("kuch accha khilao", True), ("something spicy", False), ("jain food", False), ("something under 200", False),
+        ("order a dosa", False), ("light lunch", False), ("hi", False), ("yes please", False), ("kuch meetha", False),
+        ("make it two", False),
+    ],
+)  # fmt: skip
+def test_too_vague(text, vague):
+    assert is_too_vague(text) == vague
+
+
+def test_vague_request_gets_one_question_not_two(new_user, model):
+    user = new_user()
+    model.script = ["Spicy, light or sweet?"]
+    say(user, "something nice")
+    assert "tools" not in model.requests[-1]
+    model.script = ["Here is one."]
+    say(user, "anything good")
+    assert "tools" in model.requests[-1]
+
+
+@pytest.mark.parametrize(
+    "message, before, expected",
+    [
+        ("jain food, gluten free", [], "English"), ("go over the limit of 500", ["kuch spicy khilao"], "English"),
+        ("kuch meetha chahiye", [], "Hinglish, in"), ("ok", ["kuch meetha chahiye"], "Hinglish, in"),
+        ("yes", ["two dosas please"], "English"), ("मुझे डोसा चाहिए", [], "same language and script"),
+    ],
+)  # fmt: skip
+def test_reply_language(message, before, expected):
+    assert expected in language_note(message, [{"role": "user", "text": t} for t in before])
+
+
+def test_a_yes_answers_only_the_question_just_asked(new_user, model):
+    """Found with the real model: 'yes' to a question about desserts placed the open order."""
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "₹343. Shall I order?"]
+    say(user, "a dosa")
+    model.script = ["Would you like to see desserts?"]
+    say(user, "ok what about desserts?")
+    model.script = ["Here are some."]
+    assert "place_order" not in results(say(user, "yes"))
+    assert user.get("/api/orders").json() == []
+
+
+def test_a_placed_order_is_always_mentioned(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "₹343. Shall I order?"]
+    say(user, "a dosa")
+    model.script = ["Would you like a dessert?"]
+    say(user, "yes")
+    order_id = user.get("/api/orders").json()[0]["order_id"]
+    assert f"Your order {order_id} is placed" in user.get("/api/chat").json()[-1]["text"]
+
+
+@pytest.mark.parametrize(
+    "text, claim",
+    [
+        ("Jeera Rice from Spice Express 89 (Jain-friendly and gluten-free).", True),
+        ("Sure! This dish is free of nuts.\nTotal: ₹272", True),
+        ("The restaurants haven't confirmed it's gluten-free.", False),
+        ("Would you like something dairy-free?", False),
+        ("Jeera Rice, with no gluten listed. Delivery is free.", False),
+    ],
+)
+def test_claims_free_of_allergen(text, claim):
+    assert claims_free_of_allergen(text) == claim
+
+
+def test_a_gluten_free_claim_is_corrected(new_user, model):
+    user = new_user(allergens=["gluten"])
+    model.script = ["Idli Sambar is gluten-free."]
+    say(user, "is idli ok for me")
+    assert "not that a dish is free of it" in user.get("/api/chat").json()[-1]["text"]
