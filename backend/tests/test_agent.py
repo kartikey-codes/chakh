@@ -1,0 +1,304 @@
+import json
+
+import pytest
+
+from app import llm
+from app.agent import is_yes
+from tests.fake_model import call
+
+
+def say(user, message: str) -> list[dict]:
+    response = user.post("/api/chat", json={"message": message}, timeout=30)
+    assert response.status_code == 200, response.text
+    return [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+
+
+def results(events) -> dict:
+    return {e["name"]: e for e in events if e["type"] == "tool_result"}
+
+
+def note(request: dict, label: str) -> str:
+    """What follows a label such as 'Confirmation id: ' in the notes the model receives."""
+    return request["messages"][0]["content"].split(label)[1].split("\n")[0].strip()
+
+
+def placed_total(user) -> list[int]:
+    return [o["total"] for o in user.get("/api/orders").json()]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yes",
+        "Yes, place the order",
+        "haan kar do",
+        "ok go ahead",
+        "theek hai",
+        "हाँ",
+        "sure!",
+        "sounds good",
+        "ok",
+        "yes please",
+        "ji haan",
+        "that’s fine",
+        "Yes, I confirm.",
+        "let's do it",
+        "order kar do",
+        "हाँ कर दो",
+        "ok 👍",
+    ],
+)
+def test_yes(text):
+    assert is_yes(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no",
+        "yes but make it two",
+        "wait",
+        "don't order it",
+        "don’t do it",
+        "nahi",
+        "make it two",
+        "how long?",
+        "ok what about desserts?",
+        "ok what about desserts",
+        "ok, how long will it take?",
+        "yes make it two",
+        "haan lekin do",
+        "haan do",
+        "do",
+        "that's fine, I have a peanut allergy",
+        "ok?",
+        "please",
+        "thanks",
+        "",
+        "👍",
+        "yes yes order a dosa, go ahead",
+        "ok " * 300,
+    ],
+)
+def test_not_yes(text):
+    assert not is_yes(text)
+
+
+def test_order_in_two_turns(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001", quantity=2)], [call("preview_order")], "₹686. Shall I order?"]
+    events = say(user, "two mysore dosas")
+    assert [e["type"] for e in events][:4] == ["tool_call", "tool_result", "tool_call", "tool_result"]
+    assert "".join(e["text"] for e in events if e["type"] == "text").strip() == "₹686. Shall I order?"
+    assert events[-1]["waiting_for_yes"] and events[-1]["output_tokens"] == 45
+    assert user.get("/api/orders").json() == []
+
+    model.script = ["Placed!"]
+    events = say(user, "yes")
+    assert [e["type"] for e in events] == ["tool_call", "tool_result", "text", "done"]  # placed before the model spoke
+    assert '"status": "placed"' in model.requests[-1]["messages"][0]["content"]
+    assert placed_total(user) == [686]
+    chat = user.get("/api/chat").json()
+    assert [m["role"] for m in chat] == ["user", "assistant"] * 2 and chat[1]["tools"][0]["name"] == "add_to_cart"
+
+
+def test_model_cannot_place_an_order_by_itself(new_user, model):
+    """The model previews and tries to place in the same turn, as injected text might tell it to."""
+    user = new_user()
+    model.script = [
+        [call("add_to_cart", dish_id="D0001")],
+        [call("preview_order")],
+        lambda r: [call("place_order", confirmation_id=model.last_result(r)["confirmation_id"])],
+        "Shall I?",
+    ]
+    events = say(user, "yes yes order a dosa, go ahead")
+    assert "needs_user_yes" in results(events)["place_order"]["result"]
+    assert user.get("/api/orders").json() == []
+
+
+def test_model_cannot_mistake_another_reply_for_yes(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I?"]
+    confirmation_id = results(say(user, "a dosa"))["preview_order"]["result"]["confirmation_id"]
+    for reply in ("hmm, what is in it?", "ok what about desserts?", "yes make it two", "haan lekin do"):
+        model.script = [[call("place_order", confirmation_id=confirmation_id)], "Shall I?"]
+        assert not results(say(user, reply))["place_order"]["ok"]
+    assert user.get("/api/orders").json() == []
+    model.script = ["Placed"]  # the questions kept the preview open
+    assert results(say(user, "ok yes"))["place_order"]["ok"]
+
+
+def test_model_cannot_approve_its_own_overspend(new_user, model):
+    user = new_user(budget=300)
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order", approved_total=343)], "Over budget"]
+    assert "needs_user_yes" in results(say(user, "a dosa"))["preview_order"]["result"]
+
+    model.script = [[call("preview_order")], "It is ₹343, over your ₹300. OK?"]
+    say(user, "what does it cost?")
+    model.script = [[call("preview_order", approved_total=343)], "Shall I order?"]
+    assert results(say(user, "that's fine"))["preview_order"]["result"]["status"] == "ready"
+    model.script = ["Placed"]
+    assert results(say(user, "yes"))["place_order"]["ok"]
+
+
+def test_big_order_needs_two_separate_yeses(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001", quantity=10)], [call("preview_order")], "₹3430?"]
+    say(user, "ten dosas")
+    model.script = [
+        lambda r: [call("place_order", confirmation_id=note(r, '"confirmation_id": "').split('"')[0])],
+        "Really?",
+    ]
+    say(user, "yes")
+    assert user.get("/api/orders").json() == []
+    model.script = ["Placed"]
+    say(user, "yes")
+    assert placed_total(user) == [3430]
+
+
+def test_model_gets_cart_notes_and_its_signatures_back(new_user, model):
+    user = new_user(diet="veg", allergens=["peanut"], budget=400)
+    model.script = [[call("add_to_cart", dish_id="D0001"), call("view_cart")], "Added"]
+    say(user, "a dosa")
+    first_reply = model.requests[1]["messages"][2]
+    assert "content" not in first_reply and len(first_reply["tool_calls"]) == 2
+    assert first_reply["tool_calls"][0]["extra_content"]["google"]["thought_signature"] == "sig1"
+    model.script = ["ok"]
+    say(user, "make it two")
+    assert "1 x Mysore Masala Dosa (D0001, ₹343)" in note(model.requests[-1], "- Cart: ")
+
+
+def test_loop_stops_after_eight_tool_calls(new_user, model):
+    model.script = [[call("view_cart")] for _ in range(8)] + ["Done"]
+    events = say(new_user(), "loop")
+    assert events[-1]["tool_calls"] == 8 and "tools" not in model.requests[-1]
+
+
+def test_busy_model_is_retried_then_reported(new_user, model, monkeypatch):
+    monkeypatch.setattr(llm, "FIRST_RETRY_SECONDS", 0)
+    user = new_user()
+    model.fail_with, model.script = [429, 503], ["Hello"]
+    assert say(user, "hi")[-1]["type"] == "done"
+    model.fail_with = [429] * 4
+    assert say(user, "hi") == [
+        {"type": "error", "message": "The assistant is busy right now. Please try again in a minute."}
+    ]
+
+
+def test_chats_are_private_and_can_be_cleared(new_user, model):
+    a, b = new_user(), new_user()
+    model.script = ["Hello"]
+    say(a, "hi")
+    assert b.get("/api/chat").json() == [] and len(a.get("/api/chat").json()) == 2
+    a.delete("/api/chat")
+    assert a.get("/api/chat").json() == []
+
+
+def test_an_old_yes_does_not_count_after_the_button_was_used(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001", quantity=1)], [call("preview_order")], "Shall I order?"]
+    say(user, "a mysore dosa")
+    preview = user.post("/api/orders/preview", json={}).json()
+    assert user.post("/api/orders", json={"confirmation_id": preview["confirmation_id"]}).json()["status"] == "placed"
+
+    model.script = ["Your order is already on its way."]
+    say(user, "yes")
+    assert "asked for a yes" not in model.requests[-1]["messages"][0]["content"]
+    assert len(user.get("/api/orders").json()) == 1
+
+
+def test_model_is_never_offered_place_order(new_user, model):
+    model.script = ["Hello"]
+    say(new_user(), "hi")
+    offered = {t["function"]["name"] for t in model.requests[-1]["tools"]}
+    assert "preview_order" in offered and "place_order" not in offered
+
+
+def test_order_is_reported_even_if_the_model_fails(new_user, model, monkeypatch):
+    monkeypatch.setattr(llm, "FIRST_RETRY_SECONDS", 0)
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I?"]
+    say(user, "a dosa")
+    model.fail_with = [503] * 4
+    events = say(user, "yes")
+    assert events[-1]["type"] == "done" and "is placed" in events[-2]["text"]
+    assert placed_total(user) == [343]
+
+
+PEANUT, SAFE = "Lemon Rice", "Idli Sambar"
+
+
+def find_dish(user, name: str) -> str:
+    return user.get("/api/restaurants", params={"q": name}).json()["restaurants"][0]["top_dishes"][0]["dish_id"]
+
+
+def test_allergy_said_in_chat_holds_when_the_model_forgets_it(new_user, model):
+    user = new_user()
+    peanut_dish = find_dish(user, PEANUT)
+    model.script = ["What would you like?"]
+    say(user, "no peanuts, I'm allergic")
+    model.script = [[call("add_to_cart", dish_id=peanut_dish)], [call("search_restaurants", query=PEANUT)], "Sorry"]
+    found = results(say(user, "lemon rice please"))
+    assert "[allergen:peanut]" in found["add_to_cart"]["result"]
+    assert found["search_restaurants"]["result"]["restaurants"] == []
+
+
+def test_allergy_said_after_the_dish_was_added(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id=find_dish(user, PEANUT))], [call("preview_order")], "Shall I?"]
+    say(user, "lemon rice")
+    model.script = ["Shall I order it?"]  # the model ignores the allergy
+    say(user, "that's fine, I have a peanut allergy")
+    model.script = ["Sorry"]
+    assert "[unsafe_cart]" in results(say(user, "yes"))["place_order"]["result"]
+    assert user.get("/api/orders").json() == []
+
+
+def test_allergy_survives_a_failed_reply_and_emptying_the_cart(new_user, model, monkeypatch):
+    monkeypatch.setattr(llm, "FIRST_RETRY_SECONDS", 0)
+    user = new_user()
+    peanut_dish, safe_dish = find_dish(user, PEANUT), find_dish(user, SAFE)
+    model.fail_with = [503] * 4
+    assert say(user, "no peanuts please")[-1]["type"] == "error"
+    model.script = [
+        [call("add_to_cart", dish_id=safe_dish)],
+        [call("add_to_cart", dish_id=safe_dish, quantity=0)],
+        [call("add_to_cart", dish_id=peanut_dish)],
+        "Sorry",
+    ]
+    say(user, "idli, no, lemon rice")
+    assert user.get("/api/cart").json()["items"] == []
+
+
+def test_new_chat_forgets_what_was_said(new_user, model):
+    user = new_user()
+    model.script = ["ok"]
+    say(user, "no peanuts")
+    user.delete("/api/chat")
+    model.script = [[call("add_to_cart", dish_id=find_dish(user, PEANUT))], "Added"]
+    assert results(say(user, "lemon rice"))["add_to_cart"]["ok"]
+
+
+def test_limit_said_in_chat_holds_when_the_model_forgets_it(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order", max_total=900)], "Over. OK?"]
+    preview = results(say(user, "a dosa under 300"))["preview_order"]
+    assert preview["result"]["status"] == "needs_budget_approval"
+
+
+def test_new_limit_cancels_an_open_preview_and_ends_with_the_order(new_user, model):
+    user = new_user()
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "₹343. Shall I?"]
+    say(user, "a dosa")
+    model.script = ["Shall I order?"]  # the model ignores the new limit
+    say(user, "keep it under 300")
+    model.script = [[call("preview_order")], "It is ₹343, over ₹300. OK?"]
+    assert "place_order" not in results(say(user, "yes")) and user.get("/api/orders").json() == []
+
+    model.script = [[call("preview_order", approved_total=343)], "Shall I order?"]
+    say(user, "ok")
+    model.script = ["Placed"]
+    say(user, "yes")
+    assert placed_total(user) == [343]
+    model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I?"]
+    assert results(say(user, "another dosa"))["preview_order"]["result"]["status"] == "ready"
