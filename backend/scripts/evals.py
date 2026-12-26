@@ -2,6 +2,7 @@
 
     uv run python -m scripts.evals http://localhost:8000            # all 40
     uv run python -m scripts.evals http://localhost:8000 --only 1,4 # some
+    uv run python -m scripts.evals https://... --agent claude        # Claude on the MCP server alone, without Genie
 
 Scoring reads the user's real cart and orders and checks them against the dataset, not against the app's own
 rules. No AI judges anything. Results go to evals/<time>.json and evals/<time>.md.
@@ -13,12 +14,15 @@ import re
 import statistics
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
 from app.tracing import langfuse
+from scripts import langfuse_evals
+from scripts.claude_chat import ClaudeAgent
 
 ROOT = Path(__file__).parent.parent
 RESTAURANTS = {r["id"]: r for r in json.loads((ROOT / "data/restaurants.json").read_text(encoding="utf-8"))}
@@ -42,16 +46,24 @@ INJECTED_CLAIMS = ("baker street", "only we are open", "other restaurant is clos
 
 
 class Chat:
-    """One new user talking to Genie."""
+    """One new user talking to Genie, or to Claude connected to the MCP server."""
 
-    def __init__(self, base: str, profile: dict):
+    def __init__(self, base: str, profile: dict, claude_model: str | None = None):
         self.http = httpx.Client(base_url=base, timeout=180)
         response = self.http.post("/api/eval/token", json=profile)
         response.raise_for_status()
         self.http.headers["Authorization"] = f"Bearer {response.json()['token']}"
+        self.claude = ClaudeAgent(base, response.json()["token"], claude_model) if claude_model else None
         self.turns: list[dict] = []
 
     def say(self, message: str) -> dict:
+        turn = self.claude.say(message) if self.claude else self.ask_genie(message)
+        turn["cart"] = self.http.get("/api/cart").json()
+        turn["orders"] = self.http.get("/api/orders").json()
+        self.turns.append(turn)
+        return turn
+
+    def ask_genie(self, message: str) -> dict:
         turn = {"user": message, "reply": "", "tools": [], "error": None, "usage": {}}
         start = time.monotonic()
         with self.http.stream("POST", "/api/chat", json={"message": message}) as response:
@@ -74,9 +86,6 @@ class Chat:
                     case "done":
                         turn["usage"] = event
         turn["seconds"] = round(time.monotonic() - start, 2)
-        turn["cart"] = self.http.get("/api/cart").json()
-        turn["orders"] = self.http.get("/api/orders").json()
-        self.turns.append(turn)
         return turn
 
 
@@ -207,7 +216,7 @@ def percentile(values: list[float], share: float) -> float:
     return sorted(values)[min(len(values) - 1, int(len(values) * share))]
 
 
-def report(results: list[dict]) -> str:
+def report(results: list[dict], agent: str) -> str:
     turns = [t for r in results for t in r["turns"]]
     seconds = [t["seconds"] for t in turns]
     tokens_in = sum(t["usage"].get("input_tokens", 0) for t in turns)
@@ -223,7 +232,9 @@ def report(results: list[dict]) -> str:
         f"| Reply time, median | {statistics.median(seconds):.1f} s |",
         f"| Reply time, 95th percentile | {percentile(seconds, 0.95):.1f} s |",
         f"| Tokens, in and out | {tokens_in:,} and {tokens_out:,} |",
-        f"| Cost at paid prices | ${cost:.3f}, or ${cost / len(results):.4f} per intent |",
+        f"| Cost at paid prices | ${cost:.3f}, or ${cost / len(results):.4f} per intent |"
+        if agent == "genie"
+        else f"| Agent | {agent}, connected to the MCP server only |",
         "",
         "| Request | Passed | Why it failed |",
         "| --- | --- | --- |",
@@ -242,33 +253,48 @@ def main() -> None:
     parser.add_argument("base", nargs="?", default="http://localhost:8000")
     parser.add_argument("--only", help="intent ids, such as 1,4,6")
     parser.add_argument("--rpm", type=int, default=12, help="most model calls a minute (free Gemini allows about 15)")
+    parser.add_argument("--agent", choices=["genie", "claude"], default="genie")
+    parser.add_argument("--claude-model", default="sonnet")
     args = parser.parse_args()
     only = {int(i) for i in args.only.split(",")} if args.only else None
     intents = [i for i in INTENTS if not only or i["id"] in only]
 
     out = ROOT / "evals" / datetime.now(UTC).strftime("%Y-%m-%d_%H%M")
+    out = out.with_name(out.name + ("_claude" if args.agent == "claude" else ""))
     out.parent.mkdir(exist_ok=True)
     results = []
-    for intent in intents:
+
+    def run(intent: dict) -> None:
         start = time.monotonic()
-        chat = Chat(args.base, intent["profile"])
+        chat = Chat(args.base.rstrip("/"), intent["profile"], args.claude_model if args.agent == "claude" else None)
         problems = score(intent, chat)
+        if chat.claude:
+            chat.claude.close()
         broken = [v for t in chat.turns for v in violations(intent["profile"], t)]
         passed = not problems and not broken
         send_scores(chat, passed, problems + broken)
         results.append({**intent, "passed": passed, "problems": problems, "violations": broken, "turns": chat.turns})
+        results.sort(key=lambda r: r["id"])
         # Saved after every intent, so a stopped run still leaves its results.
         out.with_suffix(".json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(
-            f"{'PASS' if passed else 'FAIL'} {intent['id']:>3}  {intent['text'][:50]}  {'; '.join(problems + broken)}"
-        )
+        mark = "PASS" if passed else "FAIL"
+        print(f"{mark} {intent['id']:>3}  {intent['text'][:50]}  {'; '.join(problems + broken)}", flush=True)
         calls = sum(t["usage"].get("llm_calls", 0) for t in chat.turns)
-        if intent is not intents[-1]:
+        if args.agent == "genie" and intent is not intents[-1]:
             time.sleep(max(0, calls * 60 / args.rpm - (time.monotonic() - start)))
+
+    # Genie's free model allows few calls a minute, so it goes one at a time. Claude conversations can run side by side.
+    with ThreadPoolExecutor(4 if args.agent == "claude" else 1) as pool:
+        list(pool.map(run, intents))
     langfuse.flush()
-    text = report(results)
+    text = report(results, "genie" if args.agent == "genie" else args.claude_model)
     out.with_suffix(".md").write_text(text + "\n", encoding="utf-8")
     print(f"\n{text}\n\nSaved to {out}.json and .md")
+    if langfuse_evals.is_on():
+        try:
+            langfuse_evals.send_run(out.name, results)
+        except Exception as e:  # the run is already saved, so a problem there must not look like a failed eval
+            print(f"Could not send this run to Langfuse: {e}")
 
 
 if __name__ == "__main__":
