@@ -10,6 +10,7 @@ from .config import settings
 from .models import Group, GroupMember, Order, User
 from .rules import Refused
 from .schemas import GroupItemIn, GroupJoin, GroupOrder, GroupOut, GroupReady, GroupStart, Menu, PreviewIn, PreviewOut
+from .tracing import recorded
 
 router = APIRouter(prefix="/api/groups")
 COOKIE = "chakh_group"
@@ -39,6 +40,7 @@ def show(db: Db, group: Group, viewer: GroupMember | None) -> GroupOut:
 
 
 @router.post("", status_code=201)
+@recorded
 def start_group(data: GroupStart, user: Me, db: Db) -> GroupOut:
     group = groups.start(db, user, data.restaurant_id)
     return show(db, group, groups.member_of(group, user, None))
@@ -116,12 +118,14 @@ def remove_member(code: str, member_id: int, db: Db, user: Visitor, key: Key = N
 
 
 @router.post("/{code}/preview")
+@recorded
 def preview_group(code: str, data: PreviewIn, user: Me, db: Db) -> PreviewOut:
     """Host only. The confirmation id then goes to POST /api/orders, like any other order."""
     return ordering.preview_order(db, user, **data.model_dump(), group_code=code)
 
 
 @router.post("/{code}/cancel")
+@recorded
 def cancel_group(code: str, user: Me, db: Db) -> GroupOut:
     group = groups.open_group(db, code)
     groups.require_host(group, user)

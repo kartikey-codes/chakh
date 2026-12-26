@@ -197,7 +197,7 @@ async def use_tool(
     yield {"type": "tool_call", "id": call_id, "name": name, "args": args}
     with trace.tool_call(name, args) as span:
         ok, result = (False, refusal) if refusal else await call_tool(client, name, args)
-        span.update(output=result, level="DEFAULT" if ok else "WARNING")
+        span.update(output=trace.clean(result), level="DEFAULT" if ok else "WARNING")
     if ok:
         turn.waiting_for = now_waiting_for(name, result, turn.waiting_for)
     turn.tools.append({"name": name, "args": args, "ok": ok})
@@ -223,9 +223,11 @@ async def run_turn(
         async for event in use_tool(client, trace, turn, "place", "place_order", dict(waiting_for)):
             yield event
         placed = event["result"] if event["ok"] else None
-        result = json.dumps(event["result"], ensure_ascii=False)
+        # A finished sentence, not the raw result: a small model may repeat raw data word for word.
+        result = placed_text(placed) if placed else event["result"]
         notes += (
-            f"\n- The user said yes, so the app called place_order just now. Begin your reply with the result: {result}"
+            "\n- The user said yes, so the app called place_order just now. Begin your reply with the result, in plain "
+            f"words: {result}"
         )
     elif waiting_for and "confirmation_id" in waiting_for:
         notes += (
@@ -266,7 +268,7 @@ async def run_turn(
     while True:
         # Out of tool calls: ask once more without tools, so the user still gets an answer.
         allowed = tools if len(turn.tools) < settings.max_tool_calls and not must_ask else []
-        reply, generation = Reply(), trace.model_call(messages)
+        reply, generation = Reply(), trace.model_call(messages, allowed)
         try:
             async for part in stream_chat(messages, allowed):
                 if isinstance(part, Reply):
@@ -284,7 +286,7 @@ async def run_turn(
             yield {"type": "text", "text": turn.text}
             break
         usage = {"input": reply.input_tokens, "output": reply.output_tokens}
-        generation.update(output=reply.as_message(), model=reply.model, usage_details=usage).end()
+        generation.update(output=trace.clean(reply.as_message()), model=reply.model, usage_details=usage).end()
         turn.llm_calls += 1
         turn.models.add(reply.model)
         turn.input_tokens += reply.input_tokens
@@ -340,13 +342,18 @@ def claims_free_of_allergen(text: str) -> bool:
 
 def reported(result: dict, text: str) -> bool:
     order = result.get("order")
+    text = re.sub(r"[\u2010-\u2015]", "-", text)  # some models write the order number with a typographic hyphen
     return order["order_id"] in text if order else "?" in text
 
 
 def placed_text(result: dict) -> str:
     """What to say about place_order when the model can't."""
     if order := result.get("order"):
-        return f"Your order {order['order_id']} is placed. The total is ₹{order['total']}."
+        items = ", ".join(f"{i['quantity']} × {i['name']}" for i in order["items"])
+        return (
+            f"Your order {order['order_id']} is placed: {items} from {order['restaurant_name']}. The total is "
+            f"₹{order['total']}, and it should arrive in about {order['eta_minutes']} minutes."
+        )
     return "Nothing is ordered yet. This is a big order, so please say yes once more to place it."
 
 

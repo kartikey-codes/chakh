@@ -24,7 +24,8 @@ async def lifespan(_: FastAPI):
     langfuse.flush()  # send the last traces before stopping
 
 
-app = FastAPI(title="Chakh", lifespan=lifespan)
+# FastAPI's own spans never reach Langfuse, and would leave our traces with a missing parent.
+app = FastAPI(title="Chakh", lifespan=lifespan, telemetry={"tracing": False})
 
 
 @app.exception_handler(Refused)

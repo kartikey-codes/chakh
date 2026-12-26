@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import httpx2
@@ -67,8 +68,8 @@ def send_message(data: ChatIn, user: Me, db: Db) -> StreamingResponse:
 
 
 async def chat_events(user_id: int, message: str) -> AsyncIterator[dict]:
-    history, waiting_for, limits, notes, token = await to_thread.run_sync(load, user_id, message)
-    trace, reply, error = TurnTrace(user_id, message), "", None
+    history, waiting_for, limits, notes, token, chat_id, address = await to_thread.run_sync(load, user_id, message)
+    trace, reply, error = TurnTrace(user_id, message, chat_id, address), "", None
     try:
         async with genie_client(token) as client:
             try:
@@ -115,7 +116,7 @@ async def genie_client(token: str) -> AsyncIterator[Client]:
 # ---------- what is stored, and what the model is told ----------
 
 
-def load(user_id: int, message: str) -> tuple[list[dict], dict | None, dict, str, str]:
+def load(user_id: int, message: str) -> tuple[list[dict], dict | None, dict, str, str, str, str]:
     """Reads the conversation, and saves the user's message before the model runs.
 
     That way a failed reply can't lose an allergy the user has just mentioned.
@@ -139,11 +140,15 @@ def load(user_id: int, message: str) -> tuple[list[dict], dict | None, dict, str
             # The open preview was made without this limit, so it needs a new one.
             limits["max_total"], waiting_for = new_limit, None
 
-        chat.messages = [*history, {"role": "user", "text": message, "tools": [], "limits": limits}][-KEEP_MESSAGES:]
+        # Kept in the messages, so clearing the chat starts a new id.
+        chat_id = (history[-1].get("chat_id") if history else None) or uuid4().hex
+        said = {"role": "user", "text": message, "tools": [], "limits": limits, "chat_id": chat_id}
+        chat.messages = [*history, said][-KEEP_MESSAGES:]
         chat.waiting_for = waiting_for
         db.commit()
         token = accounts.issue_token(db, user, "mcp", days=1).token
-        return history[-HISTORY_FOR_MODEL:], waiting_for, limits, notes_for(db, user, waiting_for, limits), token
+        notes = notes_for(db, user, waiting_for, limits)
+        return history[-HISTORY_FOR_MODEL:], waiting_for, limits, notes, token, chat_id, user.address
 
 
 def save(user_id: int, turn: Turn, limits: dict) -> None:
@@ -154,6 +159,7 @@ def save(user_id: int, turn: Turn, limits: dict) -> None:
         if chat is None:  # the user cleared the chat while Genie was replying
             return
         reply = {"role": "assistant", "text": turn.text, "tools": turn.tools, "limits": limits}
+        reply["chat_id"] = chat.messages[-1].get("chat_id") if chat.messages else None
         chat.messages = [*chat.messages, reply][-KEEP_MESSAGES:]
         chat.waiting_for = turn.waiting_for
         db.commit()

@@ -33,6 +33,7 @@ from .schemas import (
     Suggestions,
     TokenOut,
 )
+from .tracing import recorded
 
 router = APIRouter(prefix="/api")
 COOKIE = "twiggy_session"
@@ -131,6 +132,7 @@ def eval_token(data: EvalProfile, db: Db, request: Request) -> TokenOut:
 
 
 @router.get("/restaurants")
+@recorded
 def search_restaurants(
     user: Me,
     db: Db,
@@ -154,11 +156,13 @@ def search_restaurants(
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
+@recorded
 def get_menu(restaurant_id: str, user: Me, db: Db) -> Menu:
     return catalog.menu(db, user, user.allergens, restaurant_id)
 
 
 @router.get("/suggestions")
+@recorded
 def suggestions(
     user: Me, db: Db, like: str | None = None, limit: Annotated[int, Query(ge=1, le=10)] = 5
 ) -> Suggestions:
@@ -174,16 +178,19 @@ def view_cart(user: Me, db: Db) -> CartOut:
 
 
 @router.put("/cart/items")
+@recorded
 def set_cart_item(data: CartItemIn, user: Me, db: Db) -> CartOut:
     return ordering.set_cart_item(db, user, **data.model_dump())
 
 
 @router.post("/orders/preview")
+@recorded
 def preview_order(data: PreviewIn, user: Me, db: Db) -> PreviewOut:
     return ordering.preview_order(db, user, **data.model_dump())
 
 
 @router.post("/orders")
+@recorded
 def place_order(data: PlaceIn, user: Me, db: Db) -> PlaceOut:
     return ordering.place_order(db, user, data.confirmation_id)
 
@@ -234,5 +241,6 @@ def stream(events: AsyncIterator[dict]) -> StreamingResponse:
 
 
 @router.post("/orders/{order_id}/cancel")
+@recorded
 def cancel_order(order_id: str, user: Me, db: Db) -> OrderOut:
     return ordering.cancel_order(db, user, order_id)

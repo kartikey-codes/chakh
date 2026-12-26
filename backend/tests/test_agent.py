@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from app import llm
+from app import agent, llm
 from app.agent import claims_free_of_allergen, is_ok_to_go_over, is_too_vague, is_yes, language_note
 from app.config import Settings
 from tests.fake_model import call
@@ -97,7 +97,8 @@ def test_order_in_two_turns(new_user, model):
     model.script = ["Placed!"]
     events = say(user, "yes")
     assert [e["type"] for e in events] == ["tool_call", "tool_result", "text", "text", "done"]  # placed first
-    assert '"status": "placed"' in model.requests[-1]["messages"][0]["content"]
+    told = model.requests[-1]["messages"][0]["content"]
+    assert "is placed: 2 × Mysore Masala Dosa" in told and '"status"' not in told
     assert placed_total(user) == [686]
     chat = user.get("/api/chat").json()
     assert [m["role"] for m in chat] == ["user", "assistant"] * 2 and chat[1]["tools"][0]["name"] == "add_to_cart"
@@ -231,6 +232,11 @@ def test_an_old_yes_does_not_count_after_the_button_was_used(new_user, model):
     say(user, "yes")
     assert "asked for a yes" not in model.requests[-1]["messages"][0]["content"]
     assert len(user.get("/api/orders").json()) == 1
+
+
+def test_an_order_number_with_another_hyphen_counts_as_reported():
+    placed = {"order": {"order_id": "ORD-A495"}}
+    assert agent.reported(placed, "ORD\u2011A495 is placed") and not agent.reported(placed, "All done")
 
 
 def test_model_is_never_offered_place_order(new_user, model):

@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     llm_backup_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash"  # not used with other services
     # The last resort: a second service. It is off until this key is set.
     openrouter_api_key: str = ""
-    openrouter_models: str = "google/gemma-4-31b-it:free,z-ai/glm-5.3:free"
+    openrouter_models: str = "prime-intellect/intellect-4:free,nvidia/nemotron-3.5-lightning:free"
     max_tool_calls: int = 8  # in one turn
     chat_messages_per_minute: int = 15
 
