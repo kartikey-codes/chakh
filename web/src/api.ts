@@ -1,5 +1,5 @@
 // Every call to the server goes through this file.
-import type { Cart, ChatEvent, ChatMessage, Menu, Order, Placed, Preview, Profile, SearchResult, Suggestions } from "./types";
+import type { Cart, ChatEvent, ChatMessage, Group, Menu, Order, Placed, Preview, Profile, SearchResult, Suggestions } from "./types";
 
 export class ApiError extends Error {
   constructor(public code: string, message: string) {
@@ -18,7 +18,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   }
   if (response.ok) return response;
   // The session ended while the app was open: start again at the login screen.
-  if (response.status === 401 && !path.startsWith("/auth") && path !== "/profile") location.reload();
+  if (response.status === 401 && !path.startsWith("/auth") && !path.startsWith("/groups/") && path !== "/profile") location.reload();
   const problem = await response.json().catch(() => ({}));
   const invalid = Array.isArray(problem.detail) ? problem.detail[0]?.msg.replace("Value error, ", "") : undefined;
   throw new ApiError(problem.code ?? String(response.status), problem.message ?? invalid ?? "Something went wrong. Try again.");
@@ -47,6 +47,7 @@ async function* events<T>(method: string, path: string, body?: unknown): AsyncGe
 }
 
 type Session = { profile: Profile };
+type FoodProfile = Pick<Profile, "name" | "diet" | "allergens">;
 
 const query = (params: Record<string, string | number | boolean | undefined>) =>
   new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
@@ -74,6 +75,19 @@ export const api = {
   orders: () => call<Order[]>("GET", "/orders"),
   cancel: (id: string) => call<Order>("POST", `/orders/${id}/cancel`),
   follow: (id: string) => events<Order>("GET", `/orders/${id}/events`),
+
+  startGroup: (restaurant_id: string) => call<Group>("POST", "/groups", { restaurant_id }),
+  myGroup: () => call<Group | null>("GET", "/groups/mine"),
+  group: (code: string) => call<Group>("GET", `/groups/${code}`),
+  joinGroup: (code: string, me: FoodProfile) => call<Group>("POST", `/groups/${code}/join`, me),
+  updateGroupMe: (code: string, me: FoodProfile) => call<Group>("PUT", `/groups/${code}/me`, me),
+  groupMenu: (code: string) => call<Menu>("GET", `/groups/${code}/menu`),
+  setGroupItem: (code: string, dish_id: string, quantity: number, shared: boolean) =>
+    call<Group>("PUT", `/groups/${code}/items`, { dish_id, quantity, shared }),
+  groupReady: (code: string, ready: boolean) => call<Group>("PUT", `/groups/${code}/ready`, { ready }),
+  leaveGroup: (code: string, member: number) => call<Group>("DELETE", `/groups/${code}/members/${member}`),
+  previewGroup: (code: string, approved_total?: number) => call<Preview>("POST", `/groups/${code}/preview`, { approved_total }),
+  cancelGroup: (code: string) => call<Group>("POST", `/groups/${code}/cancel`),
 
   chat: () => call<ChatMessage[]>("GET", "/chat"),
   newChat: () => call<void>("DELETE", "/chat"),

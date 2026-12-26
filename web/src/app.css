@@ -112,6 +112,7 @@ dialog::backdrop { background: rgb(20 33 31 / 0.45); }
   .tabs a { flex-direction: row; gap: 8px; padding: 0 14px; font-size: 16px; min-height: var(--touch); border-radius: var(--round); }
   .tabs a:hover { background: var(--theme-tint); }
   .main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+  .main.alone { grid-template-columns: minmax(0, 1fr); }
   .side { display: block; border-left: 1px solid var(--line); padding: 28px 32px; position: sticky; top: 73px; height: calc(100dvh - 73px); overflow: auto; }
   .page { padding: 28px 40px; }
   .phone-only { display: none !important; }

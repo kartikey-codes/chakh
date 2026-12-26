@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { cuisines, Plate } from "../plates";
 import { useStore } from "../store";
-import type { Match, Suggestions } from "../types";
-import { Composer, DishRow, Icon, Rating, readable, VegMark } from "../ui";
+import type { Group, Match, Suggestions } from "../types";
+import { Composer, DishRow, Icon, Rating, readable, rupees, VegMark } from "../ui";
 import { CartBar } from "./Order";
 
 export function RestaurantRow({ r, plate }: { r: Match; plate?: string }) {
@@ -25,11 +25,13 @@ export function RestaurantRow({ r, plate }: { r: Match; plate?: string }) {
 export function Home() {
   const { profile, say, messages, thinking } = useStore();
   const [quick, setQuick] = useState<Match[]>([]);
+  const [group, setGroup] = useState<Group | null>(null);
   const [ideas, setIdeas] = useState<Suggestions | null>(null);
 
   useEffect(() => {
     api.search({ sort_by: "eta", limit: 3 }).then((r) => setQuick(r.restaurants), () => {});
     api.suggestions().then(setIdeas, () => {});
+    api.myGroup().then(setGroup, () => {});
   }, [profile]);
 
   function ask(text: string, spoken = false) {
@@ -52,6 +54,12 @@ export function Home() {
         </a>
       </header>
       <main className="page stack" style={{ gap: 26 }}>
+        {group && (
+          <a className="notice row" href={`#/group/${group.code}`}>
+            <span className="grow"><b>Your group order is open</b><br /><span className="small">{group.restaurant_name}, {group.people} {group.people === 1 ? "person" : "people"}, {rupees(group.total)}</span></span>
+            <b>Open</b>
+          </a>
+        )}
         <div className="stack">
           <h1>What do you feel like eating?</h1>
           <Composer hero onSend={ask} disabled={thinking} placeholder="Spicy, under ₹300, in 30 min…" />

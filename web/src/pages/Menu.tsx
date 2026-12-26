@@ -22,6 +22,7 @@ export function MenuPage({ id }: { id: string }) {
       <Header title={r.name} back="#/browse" note={<>{r.cuisine}, {r.distance_km} km away, {r.is_open ? `open ${r.open_hours}` : "closed now"} <Rating value={r.rating} /></>} />
       <main className="page">
         {!r.is_open && <p className="notice">This restaurant is closed and isn't taking orders.</p>}
+        {r.is_open && <StartGroup restaurantId={r.restaurant_id} />}
         {menu.notes.map((n) => <p key={n} className="notice small">{n}</p>)}
         {safe.map((d) => <DishRow key={d.dish_id} dish={d} />)}
         {rest.length > 0 && (
@@ -33,5 +34,26 @@ export function MenuPage({ id }: { id: string }) {
       </main>
       <CartBar docked />
     </>
+  );
+}
+
+function StartGroup({ restaurantId }: { restaurantId: string }) {
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState<string | null>(null); // a group order at another restaurant
+
+  async function start() {
+    try {
+      location.hash = `#/group/${(await api.startGroup(restaurantId)).code}`;
+    } catch (e) {
+      setError((e as Error).message);
+      setOpen((await api.myGroup().catch(() => null))?.code ?? null);
+    }
+  }
+
+  return (
+    <div className="stack" style={{ marginBottom: 8 }}>
+      <button className="secondary" onClick={start}>Order together with friends</button>
+      {error && <p className="error" role="alert">{error} {open && <a className="link" href={`#/group/${open}`}>Open it</a>}</p>}
+    </div>
   );
 }

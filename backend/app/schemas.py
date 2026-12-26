@@ -1,5 +1,6 @@
 """Typed inputs and outputs, shared by the REST API and the MCP tools."""
 
+import unicodedata
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -15,6 +16,18 @@ def normalise_city(city: str) -> str:
     if name not in CITY_CENTRES:
         raise ValueError(f"city must be one of {', '.join(CITY_CENTRES)}")
     return name
+
+
+def clean_name(name: str) -> str:
+    """A person's name: letters, spaces and . ' - only, and short. Leaves no room to smuggle instructions to a model."""
+    kept = "".join(c for c in name if unicodedata.category(c)[0] in "LM" or c in " .'-")
+    return " ".join(kept.split()[:3])[:24].strip()
+
+
+def person_name(name: str) -> str:
+    if not name.strip() or clean_name(name) != " ".join(name.split()):
+        raise ValueError("Use a short name: up to three words and 24 letters")
+    return clean_name(name)
 
 
 Diet = Annotated[str, AfterValidator(normalise_diet)]
@@ -208,6 +221,7 @@ class OrderOut(BaseModel):
     placed_at: datetime
     history: list[StatusEvent]
     can_cancel: bool
+    group_code: str | None = Field(None, description="Set if this was a group order")
 
 
 class PlaceOut(BaseModel):
@@ -216,3 +230,87 @@ class PlaceOut(BaseModel):
     order: OrderOut | None = None
     confirmation_id: str | None = Field(None, description="A new id, only for needs_reconfirmation")
     expires_at: datetime | None = None
+
+
+# ---------- group orders ----------
+
+
+class GroupStart(BaseModel):
+    restaurant_id: str
+
+
+class GroupJoin(BaseModel):
+    name: Annotated[str, Field(max_length=80), AfterValidator(person_name)]
+    diet: Diet
+    allergens: Allergens = []
+
+
+class GroupItemIn(BaseModel):
+    dish_id: str
+    quantity: int = 1
+    shared: bool = Field(False, description="For everyone. It must be safe for everyone, and the cost is split")
+
+
+class GroupReady(BaseModel):
+    ready: bool
+
+
+class GroupLine(CartLine):
+    added_by: str
+    mine: bool
+
+
+class GroupPerson(BaseModel):
+    """What the others see. It deliberately has no diet and no allergens."""
+
+    id: int
+    name: str
+    is_host: bool
+    ready: bool
+    items: list[GroupLine]
+    owes: int = Field(description="Rupees: their own dishes plus an equal part of the shared ones")
+
+
+class GroupMe(BaseModel):
+    id: int
+    name: str
+    is_host: bool
+    ready: bool
+    diet: str
+    allergens: list[str]
+    not_for_you: list[str] = Field(description="Other people's dishes with something this person is allergic to")
+
+
+class GroupOrder(BaseModel):
+    status: Status
+    placed_at: datetime
+    eta_minutes: int
+
+
+class GroupOut(BaseModel):
+    code: str
+    status: Literal["open", "placed", "cancelled", "expired"]
+    restaurant_id: str
+    restaurant_name: str
+    cuisine: str
+    host_name: str
+    people: int
+    expires_at: datetime
+    # The rest is only for people who have joined.
+    me: GroupMe | None = None
+    members: list[GroupPerson] = []
+    shared: list[GroupLine] = []
+    total: int = 0
+    order: GroupOrder | None = None
+    order_id: str | None = Field(None, description="Only for the host, who can track and cancel it")
+
+
+class GroupLink(BaseModel):
+    """What an assistant sees. The host orders on the page, where every person's part is shown."""
+
+    link: str
+    restaurant_name: str
+    people: list[str]
+    still_choosing: list[str]
+    total: int
+    message: str

@@ -35,7 +35,7 @@ export function OrderPage() {
 }
 
 /** Seconds left until a time, updated every second. */
-function useSecondsLeft(until: string | null): number {
+export function useSecondsLeft(until: string | null): number {
   const left = () => (until ? Math.max(0, Math.round((Date.parse(until) - Date.now()) / 1000)) : 0);
   const [seconds, setSeconds] = useState(left);
   useEffect(() => {

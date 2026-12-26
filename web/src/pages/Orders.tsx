@@ -6,7 +6,7 @@ import { clock, Header, rupees, Tick } from "../ui";
 
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const NAMES: Record<string, string> = { PLACED: "Placed", ACCEPTED: "Accepted", PREPARING: "Preparing", OUT_FOR_DELIVERY: "On the way", DELIVERED: "Delivered", CANCELLED: "Cancelled" };
-const HEADLINES: Record<string, string> = {
+export const HEADLINES: Record<string, string> = {
   PLACED: "Waiting for the restaurant",
   ACCEPTED: "The restaurant has your order",
   PREPARING: "Your food is being made",
@@ -95,6 +95,7 @@ export function Track({ id }: { id: string }) {
           <div><dt>To</dt><dd>{order.delivery_address}</dd></div>
           <div><dt>Order number</dt><dd>{order.order_id}</dd></div>
         </dl>
+        {order.group_code && <a className="secondary" href={`#/group/${order.group_code}`}>See who had what</a>}
         {problem && <p className="error" role="alert">{problem}</p>}
         {order.can_cancel && <button className="secondary" onClick={() => api.cancel(id).then(setOrder, (e) => setProblem(e.message))}>Cancel order</button>}
       </main>

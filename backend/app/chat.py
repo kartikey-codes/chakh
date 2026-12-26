@@ -59,7 +59,7 @@ def new_chat(user: Me, db: Db) -> None:
 
 @router.post("")
 def send_message(data: ChatIn, user: Me, db: Db) -> StreamingResponse:
-    """Server-sent events: text, tool_call, tool_result, error, and finally done."""
+    """Server-sent events: text, discard (take that text back), tool_call, tool_result, error, and finally done."""
     accounts.rate_limit(f"chat:{user.id}", settings.chat_messages_per_minute)
     user_id = user.id
     db.close()  # don't hold a database connection while the model thinks
@@ -98,6 +98,7 @@ def done_event(turn: Turn) -> dict:
         "llm_calls": turn.llm_calls,
         "input_tokens": turn.input_tokens,
         "output_tokens": turn.output_tokens,
+        "models": sorted(turn.models),
     }
 
 
@@ -192,7 +193,10 @@ def notes_for(db: Session, user: User, waiting_for: dict | None, limits: dict) -
     if orders:
         lines.append(f"- Latest order: {orders[0].order_id}, {orders[0].status}, from {orders[0].restaurant_name}")
         usual = Counter(
-            (i.name, i.dish_id, o.restaurant_name) for o in orders if o.status != "CANCELLED" for i in o.items
+            (i.name, i.dish_id, o.restaurant_name)
+            for o in orders
+            if o.status != "CANCELLED" and not o.group_code
+            for i in o.items
         )
         lines += [f"- Ordered before: {n} ({d}) from {r}, {c} times" for (n, d, r), c in usual.most_common(3)]
     return "\n".join(lines)

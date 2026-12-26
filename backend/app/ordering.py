@@ -4,8 +4,9 @@ import secrets
 from datetime import timedelta
 
 from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from . import groups
 from .accounts import sha256
 from .catalog import get_dish, order_problem, travel_minutes
 from .config import settings
@@ -148,9 +149,17 @@ def over_limit(total: int, limit: int | None, approved: int | None) -> bool:
 
 
 def preview_order(
-    db: Session, user: User, max_total: int | None = None, approved_total: int | None = None
+    db: Session,
+    user: User,
+    max_total: int | None = None,
+    approved_total: int | None = None,
+    group_code: str | None = None,
 ) -> PreviewOut:
-    cart = checked_cart(user, load_cart(db, user))
+    if group_code:
+        cart, shown = groups.basket(db, user, group_code)
+    else:
+        cart = checked_cart(user, load_cart(db, user))
+        shown = snapshot(user, cart)
     limit = spending_limit(user.budget, max_total)
     if over_limit(cart.total, limit, approved_total):
         return PreviewOut(
@@ -159,7 +168,7 @@ def preview_order(
             f"agree, call preview_order again with approved_total={cart.total}. Otherwise change the cart.",
             confirmation_id=None, expires_at=None, cart=cart, delivery_address=user.address,
         )  # fmt: skip
-    confirmation_id, expires_at = save_preview(db, user, snapshot(user, cart), limit, approved_total, False)
+    confirmation_id, expires_at = save_preview(db, user, shown, limit, approved_total, False)
     db.commit()
     return PreviewOut(
         status="ready",
@@ -181,10 +190,16 @@ def place_order(db: Session, user: User, confirmation_id: str) -> PlaceOut:
     if preview.expires_at <= now():
         raise Refused("confirmation_expired", "That confirmation expired. Show the user a new preview.")
 
-    # 2. The cart must still be safe, and still be exactly what the user was shown.
-    cart = load_cart(db, user, lock=True)
-    current = checked_cart(user, cart)
-    if snapshot(user, current) != preview.snapshot:
+    # 2. The cart must still be safe, and still be exactly what the user was shown. For a group, that is every person's
+    # dishes and what each of them owes.
+    group_code = preview.snapshot.get("group")
+    if group_code:
+        current, shown = groups.basket(db, user, group_code, lock=True)
+    else:
+        cart = load_cart(db, user, lock=True)
+        current = checked_cart(user, cart)
+        shown = snapshot(user, current)
+    if shown != preview.snapshot:
         raise Refused("order_changed", "The cart, prices or address changed. Show the user a new preview.")
     if over_limit(current.total, spending_limit(user.budget, preview.limit), preview.approved_total):
         raise Refused("over_budget", "This is over the user's budget. Show the user a new preview.")
@@ -217,7 +232,11 @@ def place_order(db: Session, user: User, confirmation_id: str) -> PlaceOut:
         items=[OrderItem(dish_id=i.dish_id, name=i.name, price=i.price, quantity=i.quantity) for i in current.items],
     )  # fmt: skip
     db.add(order)
-    empty_cart(cart)
+    if group_code:
+        db.flush()  # the group points at the order, so the order must exist first
+        groups.mark_placed(db, group_code, order.id)
+    else:
+        empty_cart(cart)
     db.commit()
     return PlaceOut(status="placed", message=f"Order {order.id} is placed.", order=order_out(order))
 
@@ -255,7 +274,7 @@ def order_out(order: Order) -> OrderOut:
     return OrderOut(
         order_id=order.id, status=status, restaurant_name=order.restaurant_name, items=items, total=order.total,
         delivery_address=order.address, eta_minutes=order.eta_minutes, placed_at=order.placed_at, history=events,
-        can_cancel=status in ("PLACED", "ACCEPTED"),
+        can_cancel=status in ("PLACED", "ACCEPTED"), group_code=order.group.code if order.group else None,
     )  # fmt: skip
 
 
@@ -279,5 +298,6 @@ def cancel_order(db: Session, user: User, order_id: str) -> OrderOut:
 
 
 def list_orders(db: Session, user: User, limit: int = 20) -> list[OrderOut]:
-    rows = db.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.placed_at.desc()).limit(limit))
+    query = select(Order).where(Order.user_id == user.id).order_by(Order.placed_at.desc()).limit(limit)
+    rows = db.scalars(query.options(selectinload(Order.items), selectinload(Order.group)))
     return [order_out(o) for o in rows]

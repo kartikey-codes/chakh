@@ -141,6 +141,7 @@ class Order(Base):
     placed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     items: Mapped[list["OrderItem"]] = relationship(order_by="OrderItem.id")
+    group: Mapped["Group | None"] = relationship(viewonly=True)
 
 
 class OrderItem(Base):
@@ -151,3 +152,45 @@ class OrderItem(Base):
     name: Mapped[str]
     price: Mapped[int]
     quantity: Mapped[int]
+
+
+class Group(Base):
+    """A group order: one restaurant, one host who pays, and friends who joined by link."""
+
+    __tablename__ = "groups"
+    code: Mapped[str] = mapped_column(primary_key=True)  # the secret part of the link
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), unique=True)
+    host: Mapped[User] = relationship()
+    restaurant: Mapped[Restaurant] = relationship()
+    members: Mapped[list["GroupMember"]] = relationship(cascade="all, delete-orphan", order_by="GroupMember.id")
+
+
+class GroupMember(Base):
+    """One person at the table. Their diet and allergens are shown to nobody else, not even the host."""
+
+    __tablename__ = "group_members"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_code: Mapped[str] = mapped_column(ForeignKey("groups.code"), index=True)
+    name: Mapped[str]
+    is_host: Mapped[bool] = mapped_column(default=False)
+    key_hash: Mapped[str | None]  # friends have no account, so they hold a key; the host logs in instead
+    diet: Mapped[str]
+    allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    ready: Mapped[bool] = mapped_column(default=False)
+    items: Mapped[list["GroupItem"]] = relationship(cascade="all, delete-orphan", order_by="GroupItem.id")
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (UniqueConstraint("member_id", "dish_id", "shared"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("group_members.id"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int]
+    shared: Mapped[bool]  # shared dishes must be safe for everyone, and everyone pays an equal part
+    dish: Mapped[Dish] = relationship()

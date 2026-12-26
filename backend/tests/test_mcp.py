@@ -18,7 +18,7 @@ def test_tools_have_typed_schemas(base_url):
     tools = {t.name: t for t in asyncio.run(list_tools())}
     assert set(tools) == {
         "search_restaurants", "get_menu", "add_to_cart", "view_cart",
-        "preview_order", "place_order", "track_order", "cancel_order", "suggest_dishes",
+        "preview_order", "place_order", "track_order", "cancel_order", "suggest_dishes", "group_order",
     }  # fmt: skip
     assert all(t.output_schema and t.description for t in tools.values())
     assert tools["place_order"].input_schema["required"] == ["confirmation_id"]

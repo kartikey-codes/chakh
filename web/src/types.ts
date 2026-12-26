@@ -70,6 +70,7 @@ export type Order = {
   placed_at: string;
   history: { status: string; at: string }[];
   can_cancel: boolean;
+  group_code: string | null;
 };
 export type Placed = { status: "placed" | "needs_reconfirmation"; order: Order | null; confirmation_id: string | null; expires_at: string | null };
 
@@ -77,7 +78,27 @@ export type ToolStep = { id?: string; name: string; args: Record<string, any>; o
 export type ChatMessage = { role: "user" | "assistant"; text: string; tools: ToolStep[] };
 export type ChatEvent =
   | { type: "text"; text: string }
+  | { type: "discard"; text: string }
   | { type: "tool_call"; id: string; name: string; args: Record<string, any> }
   | { type: "tool_result"; id: string; name: string; ok: boolean; result: any }
   | { type: "error"; message: string }
   | { type: "done"; waiting_for_yes: boolean };
+
+export type GroupLine = Line & { added_by: string; mine: boolean };
+export type GroupPerson = { id: number; name: string; is_host: boolean; ready: boolean; items: GroupLine[]; owes: number };
+export type Group = {
+  code: string;
+  status: "open" | "placed" | "cancelled" | "expired";
+  restaurant_id: string;
+  restaurant_name: string;
+  cuisine: string;
+  host_name: string;
+  people: number;
+  expires_at: string;
+  me: { id: number; name: string; is_host: boolean; ready: boolean; diet: string; allergens: string[]; not_for_you: string[] } | null;
+  members: GroupPerson[];
+  shared: GroupLine[];
+  total: number;
+  order: { status: string; placed_at: string; eta_minutes: number } | null;
+  order_id: string | null;
+};

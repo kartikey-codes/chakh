@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .api import router
 from .chat import router as chat_router
 from .config import settings
+from .group_api import router as group_router
 from .mcp_server import mcp, mcp_app
 from .rules import Refused
 from .seed import seed
@@ -39,6 +40,7 @@ def healthz() -> dict:
 
 app.include_router(router)
 app.include_router(chat_router)
+app.include_router(group_router)
 
 website = StaticFiles(directory=settings.web_dir, html=True, check_dir=False)
 

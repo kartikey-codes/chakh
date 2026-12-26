@@ -72,7 +72,8 @@ def past_kinds(db: Session, user: User) -> Counter:
     rows = db.execute(
         select(OrderItem.name, OrderItem.quantity)
         .join(Order)
-        .where(Order.user_id == user.id, Order.cancelled_at.is_(None))
+        # Friends' dishes in a group order say nothing about what this user likes.
+        .where(Order.user_id == user.id, Order.cancelled_at.is_(None), ~Order.group.has())
     )
     counts = Counter()
     for name, quantity in rows:

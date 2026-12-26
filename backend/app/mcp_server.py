@@ -1,4 +1,4 @@
-"""The Twiggy MCP server: the eight required tools and suggest_dishes, over the same functions the REST API uses."""
+"""The Twiggy MCP server: the eight required tools and two extras, over the same functions the REST API uses."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -15,12 +15,12 @@ from mcp_types import ToolAnnotations
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from . import accounts, catalog, graph, ordering
+from . import accounts, catalog, graph, groups, ordering
 from .config import settings
 from .db import SessionLocal
 from .models import User
 from .rules import Refused
-from .schemas import CartOut, Menu, OrderOut, PlaceOut, PreviewOut, SearchResult, Suggestions
+from .schemas import CartOut, GroupLink, Menu, OrderOut, PlaceOut, PreviewOut, SearchResult, Suggestions
 
 INSTRUCTIONS = """\
 Twiggy delivers food in six Indian cities. The user's city, address, diet, allergens and budget are already
@@ -220,6 +220,32 @@ def cancel_order(order_id: Annotated[str, Field(description="Such as ORD-1A2B3C4
     """Cancel an order. Only possible while it is PLACED or ACCEPTED."""
     with tool_session() as (db, user):
         return ordering.cancel_order(db, user, order_id)
+
+
+@mcp.tool(title="Group order", annotations=WRITE)
+def group_order(
+    restaurant_id: Annotated[
+        str | None, Field(description="Start one at this restaurant. Leave out to see the one already open.")
+    ] = None,
+) -> GroupLink:
+    """Order together with friends, by a link where each friend joins, chooses and sees their own share of the bill.
+
+    Everyone's own diet and allergies are checked, and kept private. This never places the order: the user does that
+    on the page behind the link. Not needed when the user orders for others by themselves, such as "for two".
+    """
+    with tool_session() as (db, user):
+        group = groups.start(db, user, restaurant_id) if restaurant_id else groups.current_group(db, user)
+        if group is None:
+            raise Refused("no_group", "No group order is open. Pass a restaurant_id to start one.", 404)
+        return GroupLink(
+            link=f"{settings.public_url}/#/group/{group.code}",
+            restaurant_name=group.restaurant.name,
+            people=[m.name for m in group.members],
+            still_choosing=[m.name for m in group.members if not m.ready],
+            total=sum(groups.shares(group).values()),
+            message=f"Give the user this link to share. It works for {settings.group_hours} hours. Nothing is ordered "
+            "until the user confirms on that page.",
+        )
 
 
 mcp_app = mcp.streamable_http_app(

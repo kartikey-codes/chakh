@@ -2,20 +2,14 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useStore } from "../store";
 import type { Profile } from "../types";
-import { dietName, readable } from "../ui";
+import { FoodRules } from "../ui";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
-const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"];
 
 /** Used when signing up and when editing. */
 export function ProfileFields({ value, onChange }: { value: Profile; onChange: (p: Profile) => void }) {
   const set = (change: Partial<Profile>) => onChange({ ...value, ...change });
   const [where, setWhere] = useState("");
-  const others = value.allergens.filter((a) => !ALLERGENS.includes(a));
-  const [other, setOther] = useState(others.join(", "));
-
-  const toggle = (a: string) =>
-    set({ allergens: value.allergens.includes(a) ? value.allergens.filter((x) => x !== a) : [...value.allergens, a] });
 
   function locate() {
     setWhere("Finding you…");
@@ -31,40 +25,7 @@ export function ProfileFields({ value, onChange }: { value: Profile; onChange: (
   return (
     <>
       <label>Name<input className="field" maxLength={80} autoComplete="given-name" value={value.name} onChange={(e) => set({ name: e.target.value })} /></label>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>I eat</legend>
-        <div className="chips">
-          {["veg", "jain", "eggetarian", "nonveg"].map((d) => (
-            <button type="button" key={d} className={`chip ${value.diet === d ? "on" : ""}`} aria-pressed={value.diet === d} onClick={() => set({ diet: d })}>
-              {d === "nonveg" ? "Everything" : dietName(d)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Never give me</legend>
-        <div className="chips">
-          {ALLERGENS.map((a) => (
-            <button type="button" key={a} className={`chip ${value.allergens.includes(a) ? "on" : ""}`} aria-pressed={value.allergens.includes(a)} onClick={() => toggle(a)}>
-              {readable(a)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <label>
-        Anything else to avoid
-        <input
-          className="field"
-          placeholder="fish, mustard"
-          value={other}
-          onChange={(e) => {
-            setOther(e.target.value);
-            const words = e.target.value.split(",").map((w) => w.trim()).filter(Boolean);
-            set({ allergens: [...value.allergens.filter((a) => ALLERGENS.includes(a)), ...words] });
-          }}
-        />
-        <small>Restaurants don't label these, so Genie can only go by dish names.</small>
-      </label>
+      <FoodRules value={value} onChange={onChange} />
       <label>
         City
         <select className="field" value={value.city} onChange={(e) => { set({ city: e.target.value, lat: null, lng: null }); setWhere(""); }}>

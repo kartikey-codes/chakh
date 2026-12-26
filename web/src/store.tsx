@@ -79,6 +79,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       for await (const event of api.say(text)) {
         if (event.type === "text") reply.text += event.text;
+        else if (event.type === "discard") reply.text = reply.text.slice(0, -event.text.length); // the model broke off and is asked again
         else if (event.type === "tool_call") reply.tools.push({ id: event.id, name: event.name, args: event.args });
         else if (event.type === "tool_result") {
           const i = reply.tools.findIndex((t) => t.id === event.id);

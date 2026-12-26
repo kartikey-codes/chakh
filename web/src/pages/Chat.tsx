@@ -76,8 +76,11 @@ function dishesFrom(tools: ToolStep[]): { dish: Dish; from?: string }[] {
   return all.sort((a, b) => a.rank - b.rank).slice(0, 3);
 }
 
+/** Our own group links become buttons. Any other address stays plain text, so a reply can't send anyone elsewhere. */
+const linked = (text: string) => text.split(/\[?https?:\/\/[^\s/]+\/#\/group\/([\w-]+)\]?(?:\(\S*\))?/g).map((part, i) => (i % 2 ? <a key={i} className="link" href={`#/group/${part}`}>Open your group order</a> : part));
+
 /** Genie writes plain text with the odd **bold** word. */
-const formatted = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, i) => <Fragment key={i}>{i % 2 ? <b>{part}</b> : part}</Fragment>);
+const formatted = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, i) => <Fragment key={i}>{i % 2 ? <b>{linked(part)}</b> : linked(part)}</Fragment>);
 
 function Reply({ message, live }: { message: ChatMessage; live: boolean }) {
   const placed = message.tools.find((t) => t.name === "place_order" && t.result?.order)?.result.order.order_id;

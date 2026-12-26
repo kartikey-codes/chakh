@@ -4,6 +4,7 @@ import pytest
 
 from app import llm
 from app.agent import claims_free_of_allergen, is_ok_to_go_over, is_too_vague, is_yes, language_note
+from app.config import Settings
 from tests.fake_model import call
 
 
@@ -181,10 +182,33 @@ def test_busy_model_is_retried_then_reported(new_user, model, monkeypatch):
     user = new_user()
     model.fail_with, model.script = [429, 503], ["Hello"]
     assert say(user, "hi")[-1]["type"] == "done"
-    model.fail_with = [429] * 4
+    model.fail_with = [429] * 5
     assert say(user, "hi") == [
         {"type": "error", "message": "The assistant is busy right now. Please try again in a minute."}
     ]
+
+
+def test_a_reply_that_breaks_off_is_asked_again(new_user, model, monkeypatch):
+    """Seen on the live site: Genie answered only "We"."""
+    monkeypatch.setattr(llm, "FIRST_RETRY_SECONDS", 0)
+    user = new_user()
+    model.cut_off, model.script = 1, ["We have dosa", "We have no biryani"]
+    events = say(user, "biryani")
+    assert [e["text"] for e in events if e["type"] == "discard"] == ["We "]
+    assert user.get("/api/chat").json()[-1]["text"] == "We have no biryani"
+    model.cut_off, model.script = 5, ["We have dosa"] * 5
+    assert "connection dropped" in say(user, "biryani")[-1]["message"]
+
+
+def test_a_backup_model_takes_over_and_the_empty_one_rests(new_user, model, monkeypatch):
+    here = (llm.settings.llm_base_url, "test")
+    monkeypatch.setattr(type(llm.settings), "llm_models", [(*here, "main"), (*here, "backup")])
+    monkeypatch.setattr(llm, "_resting", {})
+    user = new_user()
+    model.fail_with, model.script = [429], ["Hello", "Again"]
+    assert say(user, "hi")[-1]["models"] == ["backup"]
+    say(user, "hi")
+    assert [r["model"] for r in model.requests] == ["main", "backup", "backup"]
 
 
 def test_chats_are_private_and_can_be_cleared(new_user, model):
@@ -221,7 +245,7 @@ def test_order_is_reported_even_if_the_model_fails(new_user, model, monkeypatch)
     user = new_user()
     model.script = [[call("add_to_cart", dish_id="D0001")], [call("preview_order")], "Shall I?"]
     say(user, "a dosa")
-    model.fail_with = [503] * 4
+    model.fail_with = [503] * 5
     events = say(user, "yes")
     assert events[-1]["type"] == "done" and "is placed" in events[-2]["text"]
     assert placed_total(user) == [343]
@@ -260,7 +284,7 @@ def test_allergy_survives_a_failed_reply_and_emptying_the_cart(new_user, model, 
     monkeypatch.setattr(llm, "FIRST_RETRY_SECONDS", 0)
     user = new_user()
     peanut_dish, safe_dish = find_dish(user, PEANUT), find_dish(user, SAFE)
-    model.fail_with = [503] * 4
+    model.fail_with = [503] * 5
     assert say(user, "no peanuts please")[-1]["type"] == "error"
     model.script = [
         [call("add_to_cart", dish_id=safe_dish)],
@@ -407,3 +431,29 @@ def test_a_gluten_free_claim_is_corrected(new_user, model):
     model.script = ["Idli Sambar is gluten-free."]
     say(user, "is idli ok for me")
     assert "not that a dish is free of it" in user.get("/api/chat").json()[-1]["text"]
+
+
+def test_the_group_tool_is_offered_only_when_friends_come_up(new_user, model):
+    def offered():
+        return {t["function"]["name"] for t in model.requests[-1]["tools"]}
+
+    user = new_user()
+    model.script = ["Sure", "Here you go"]
+    say(user, "chicken biryani for two")
+    assert "group_order" not in offered()
+    say(user, "order dosa together with my friends")
+    assert "group_order" in offered() and "place_order" not in offered()
+
+
+def test_openrouter_is_used_last_and_only_with_a_key():
+    gemini = Settings(_env_file=None, llm_api_key="g")
+    assert [m for _, _, m in gemini.llm_models] == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash",
+    ]
+    both = Settings(_env_file=None, llm_api_key="g", openrouter_api_key="o").llm_models
+    assert both[:3] == gemini.llm_models and all("openrouter.ai" in url and key == "o" for url, key, _ in both[3:])
+    signed = [{"role": "assistant", "tool_calls": [{"id": "1", "extra_content": {"google": {}}}]}]
+    assert llm.messages_for(both[-1][0], signed) == [{"role": "assistant", "tool_calls": [{"id": "1"}]}]
+    assert llm.messages_for(both[0][0], signed) == signed

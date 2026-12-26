@@ -64,27 +64,33 @@ export function Rating({ value }: { value: number }) {
   );
 }
 
-/** "Add", which turns into − 1 + once the dish is in the cart. */
-export function AddButton({ dishId, name }: { dishId: string; name: string }) {
-  const { cart, setItem, busy } = useStore();
-  const quantity = cart?.items.find((i) => i.dish_id === dishId)?.quantity ?? 0;
+/** "Add", which turns into − 1 + once there is one. */
+export function Stepper({ name, quantity, busy, onChange }: { name: string; quantity: number; busy: boolean; onChange: (quantity: number) => void }) {
   if (!quantity) {
     return (
-      <button className="add" disabled={busy} onClick={() => setItem(dishId, 1)} aria-label={`Add ${name}`}>
+      <button className="add" disabled={busy} onClick={() => onChange(1)} aria-label={`Add ${name}`}>
         Add
       </button>
     );
   }
   return (
     <div className="stepper" role="group" aria-label={`Quantity of ${name}`}>
-      <button disabled={busy} onClick={() => setItem(dishId, quantity - 1)} aria-label="One less">−</button>
+      <button disabled={busy} onClick={() => onChange(quantity - 1)} aria-label="One less">−</button>
       <span aria-live="polite">{quantity}</span>
-      <button disabled={busy} onClick={() => setItem(dishId, quantity + 1)} aria-label="One more">+</button>
+      <button disabled={busy} onClick={() => onChange(quantity + 1)} aria-label="One more">+</button>
     </div>
   );
 }
 
-export function DishRow({ dish, from, because }: { dish: Dish; from?: string; because?: string }) {
+/** The stepper for this person's own cart. */
+export function AddButton({ dishId, name }: { dishId: string; name: string }) {
+  const { cart, setItem, busy } = useStore();
+  const quantity = cart?.items.find((i) => i.dish_id === dishId)?.quantity ?? 0;
+  return <Stepper name={name} quantity={quantity} busy={busy} onChange={(n) => setItem(dishId, n)} />;
+}
+
+/** `action` replaces the button that adds to the person's own cart. */
+export function DishRow({ dish, from, because, action }: { dish: Dish; from?: string; because?: string; action?: ReactNode }) {
   return (
     <div className={`item ${dish.orderable ? "" : "off"}`}>
       <Plate of={dish.name} size={68} />
@@ -100,8 +106,59 @@ export function DishRow({ dish, from, because }: { dish: Dish; from?: string; be
         </div>
         {!dish.orderable && <div className="small error">{dish.not_orderable_reason}</div>}
       </div>
-      {dish.orderable && <AddButton dishId={dish.dish_id} name={dish.name} />}
+      {action !== undefined ? action : dish.orderable && <AddButton dishId={dish.dish_id} name={dish.name} />}
     </div>
+  );
+}
+
+const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"];
+
+/** What someone eats and must never be given. Used for profiles and for friends joining a group order. */
+export function FoodRules<T extends { diet: string; allergens: string[] }>({ value, onChange }: { value: T; onChange: (v: T) => void }) {
+  const set = (change: { diet?: string; allergens?: string[] }) => onChange({ ...value, ...change });
+  const others = value.allergens.filter((a) => !ALLERGENS.includes(a));
+  const [other, setOther] = useState(others.join(", "));
+
+  const toggle = (a: string) =>
+    set({ allergens: value.allergens.includes(a) ? value.allergens.filter((x) => x !== a) : [...value.allergens, a] });
+
+  return (
+    <>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontWeight: 600, marginBottom: 6 }}>I eat</legend>
+        <div className="chips">
+          {["veg", "jain", "eggetarian", "nonveg"].map((d) => (
+            <button type="button" key={d} className={`chip ${value.diet === d ? "on" : ""}`} aria-pressed={value.diet === d} onClick={() => set({ diet: d })}>
+              {d === "nonveg" ? "Everything" : dietName(d)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontWeight: 600, marginBottom: 6 }}>Never give me</legend>
+        <div className="chips">
+          {ALLERGENS.map((a) => (
+            <button type="button" key={a} className={`chip ${value.allergens.includes(a) ? "on" : ""}`} aria-pressed={value.allergens.includes(a)} onClick={() => toggle(a)}>
+              {readable(a)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <label>
+        Anything else to avoid
+        <input
+          className="field"
+          placeholder="fish, mustard"
+          value={other}
+          onChange={(e) => {
+            setOther(e.target.value);
+            const words = e.target.value.split(",").map((w) => w.trim()).filter(Boolean);
+            set({ allergens: [...value.allergens.filter((a) => ALLERGENS.includes(a)), ...words] });
+          }}
+        />
+        <small>Restaurants don't label these, so Genie can only go by dish names.</small>
+      </label>
+    </>
   );
 }
 
@@ -154,10 +211,10 @@ export function Composer({ onSend, hero, placeholder, disabled }: { onSend: (tex
   );
 }
 
-export function Header({ title, note, back, children }: { title: string; note?: ReactNode; back: string; children?: ReactNode }) {
+export function Header({ title, note, back, children }: { title: string; note?: ReactNode; back?: string; children?: ReactNode }) {
   return (
     <header className="top lined">
-      <a className="icon" href={back} aria-label="Back"><Icon name="back" /></a>
+      {back ? <a className="icon" href={back} aria-label="Back"><Icon name="back" /></a> : <span style={{ width: 12 }} />}
       <div className="grow">
         <h1>{title}</h1>
         {note && <div className="small muted">{note}</div>}
