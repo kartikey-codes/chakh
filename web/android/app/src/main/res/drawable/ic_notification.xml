@@ -1,0 +1,8 @@
+<!-- A plate with a dosa. Android shows only the shape, in white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="8"
+        android:pathData="M50,8a42,42 0 1,0 0.1,0z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M22,66C28,50 66,28 80,34c7,4 6,11 1,14C66,62 38,78 27,75c-6,-1 -7,-5 -5,-9z" />
+</vector>
