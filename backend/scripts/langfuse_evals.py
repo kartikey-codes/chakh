@@ -4,6 +4,9 @@ evals.py does this by itself after a run when the Langfuse keys are set. To add 
 asking the model anything again:
 
     python -m scripts.langfuse_evals evals/2026-12-26_1054.json evals/2026-12-26_1211.json
+
+With --share, each request also gets a public page in Langfuse, listed in a .md file next to the run. Anyone with the
+link can read it, so share only runs made with test users, as evals.py does.
 """
 
 import json
@@ -62,8 +65,11 @@ def run_scores(*, item_results, **_) -> list[Evaluation]:
     ]
 
 
-def upload(name: str, results: list[dict], items: list) -> str | None:
-    """Records one finished run. Nothing is asked again: each `task` only hands back the saved conversation."""
+def upload(name: str, results: list[dict], items: list, links: dict[int, str] | None = None) -> str | None:
+    """Records one finished run. Nothing is asked again: each `task` only hands back the saved conversation.
+
+    If `links` is given, every request is made public and its address is put there.
+    """
     by_id = {r["id"]: r for r in results}
 
     def result_of(metadata) -> dict:
@@ -71,13 +77,16 @@ def upload(name: str, results: list[dict], items: list) -> str | None:
 
     def task(*, item, **_) -> list[dict]:
         metadata = item["metadata"] if isinstance(item, dict) else item.metadata
+        if links is not None:
+            langfuse.set_current_trace_as_public()
+            links[int(metadata["request"])] = langfuse.get_trace_url() or ""
         return [
             {"user": t["user"], "genie": t["reply"] or t["error"], "tools": [c["name"] for c in t["tools"]]}
             for t in result_of(metadata)["turns"]
         ]
 
     done = langfuse.run_experiment(
-        name="Genie on the sample requests",
+        name=f"{'Claude' if 'claude' in name else 'Genie'} on the sample requests",
         run_name=name,
         description="Recorded from a finished run of scripts/evals.py",
         data=items,
@@ -90,11 +99,30 @@ def upload(name: str, results: list[dict], items: list) -> str | None:
     return done.experiment_url
 
 
-def send_run(name: str, results: list[dict]) -> None:
+def links_page(name: str, results: list[dict], links: dict[int, str]) -> str:
+    rows = [
+        f"| {r['id']} | [{r['text']}]({links[r['id']]}) "
+        f"| {'yes' if r['passed'] else 'no: ' + '; '.join(r['problems'])} "
+        f"| {len(r['violations'])} | {sum(len(t['tools']) for t in r['turns'])} |"
+        for r in results
+    ]
+    head = [
+        f"# Run {name} on Langfuse",
+        "",
+        f"{sum(r['passed'] for r in results)} of {len(results)} passed. Each link opens the conversation and its scores"
+        " in Langfuse, with no sign-in. The scores come from the checks in `scripts/evals.py`, not from an AI judge.",
+        "",
+        "| # | Request | Passed | Rules broken | Tool calls |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    return "\n".join(head + rows) + "\n"
+
+
+def send_run(name: str, results: list[dict], links: dict[int, str] | None = None) -> None:
     sync_dataset()
     wanted = {r["id"] for r in results}
     items = [i for i in langfuse.get_dataset(DATASET).items if i.metadata["request"] in wanted]
-    print(f"Langfuse: {name}, {len(items)} requests. {upload(name, results, items) or ''}")
+    print(f"Langfuse: {name}, {len(items)} requests. {upload(name, results, items, links) or ''}")
 
 
 def main() -> None:
@@ -102,10 +130,17 @@ def main() -> None:
         sys.exit("Add LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to backend/.env first.")
     if not langfuse.auth_check():
         sys.exit("Langfuse refused these keys. Check them, and that LANGFUSE_BASE_URL is your project's region.")
-    if not sys.argv[1:]:
+    share = "--share" in sys.argv
+    paths = [Path(a) for a in sys.argv[1:] if a != "--share"]
+    if not paths:
         sys.exit("Say which saved runs to send, such as evals/2026-12-26_1054.json")
-    for path in map(Path, sys.argv[1:]):
-        send_run(path.stem, json.loads(path.read_text(encoding="utf-8")))
+    for path in paths:
+        results, links = json.loads(path.read_text(encoding="utf-8")), {} if share else None
+        send_run(path.stem, results, links)
+        if links:
+            page = path.with_name(f"{path.stem}_langfuse.md")
+            page.write_text(links_page(path.stem, results, links), encoding="utf-8")
+            print(f"Public links are in {page}")
 
 
 if __name__ == "__main__":
