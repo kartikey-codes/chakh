@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
     llm_model: str = "gemini-3.5-flash-lite"
+    # Tried in order when the model above is busy or out of quota. Gemini counts quota for each model separately.
+    llm_backup_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash"  # not used with other services
+    # The last resort: a second service. It is off until this key is set.
+    openrouter_api_key: str = ""
+    openrouter_models: str = "google/gemma-4-31b-it:free,z-ai/glm-5.3:free"
     max_tool_calls: int = 8  # in one turn
     chat_messages_per_minute: int = 15
 
@@ -43,6 +48,11 @@ class Settings(BaseSettings):
     confirmation_minutes: int = 5
     max_quantity: int = 50
 
+    # Group orders
+    group_hours: int = 3  # how long the link works
+    group_max_people: int = 20
+    group_joins_per_minute: int = 20
+
     # Order simulator: seconds after placing the order at which each status begins
     accepted_after: int = 20
     preparing_after: int = 120
@@ -57,6 +67,17 @@ class Settings(BaseSettings):
             if self.database_url.startswith(prefix):
                 return "postgresql+psycopg://" + self.database_url.removeprefix(prefix)
         return self.database_url
+
+    @property
+    def llm_models(self) -> list[tuple[str, str, str]]:
+        """Every model to try, in order, as (base URL, key, model)."""
+        on_gemini = "generativelanguage.googleapis.com" in self.llm_base_url
+        names = [self.llm_model, *(self.llm_backup_models.split(",") if on_gemini else [])]
+        found = [(self.llm_base_url, self.llm_api_key, m) for m in names] if self.llm_api_key else []
+        if self.openrouter_api_key:
+            url = "https://openrouter.ai/api/v1"
+            found += [(url, self.openrouter_api_key, m) for m in self.openrouter_models.split(",")]
+        return list(dict.fromkeys((url.rstrip("/"), key, m.strip()) for url, key, m in found if m.strip()))
 
     @property
     def public_host(self) -> str:

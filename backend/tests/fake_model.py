@@ -18,7 +18,7 @@ class FakeModel:
         self.reset()
 
     def reset(self):
-        self.script, self.requests, self.fail_with = [], [], []
+        self.script, self.requests, self.fail_with, self.cut_off = [], [], [], 0
 
     def last_result(self, request: dict) -> dict:
         return json.loads(request["messages"][-1]["content"])
@@ -47,6 +47,10 @@ class FakeModel:
                 for i, c in enumerate(step)
             ]
         chunks = [{"choices": [{"delta": d}]} for d in deltas]
+        if self.cut_off:  # what Gemini did on the live site: the text just stops
+            self.cut_off -= 1
+            return Response(f"data: {json.dumps(chunks[0])}\n\n", media_type="text/event-stream")
+        chunks.append({"choices": [{"delta": {}, "finish_reason": "stop"}]})
         chunks.append({"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 115}})
         body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
         return Response(body, media_type="text/event-stream")

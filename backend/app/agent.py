@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from mcp import Client
 
 from .config import settings
-from .llm import LLMError, Reply, stream_chat
+from .llm import Discard, LLMError, Reply, stream_chat
 from .rules import normalise_allergens
 from .tracing import TurnTrace
 
@@ -95,6 +95,11 @@ NOTHING_TO_GO_ON = set(
 FOOD_REQUEST = set("something anything food meal dish hungry eat eating order kuch khana khilao bhookh bhuk".split())
 
 
+TOGETHER = re.compile(
+    r"\b(?:group|friends?|together|colleagues|dost|doston|yaaron|share a link|split)\b", re.IGNORECASE
+)
+
+
 def is_too_vague(text: str) -> bool:
     """'something nice' or 'kuch accha khilao'. Genie must ask about these, not guess."""
     said = set(re.sub(r"[^\w\s]", "", text.lower()).split())
@@ -132,6 +137,7 @@ class Turn:
     llm_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    models: set[str] = field(default_factory=set)
 
 
 def blocked_by_gate(name: str, args: dict, waiting_for: dict | None, message: str) -> str | None:
@@ -238,13 +244,20 @@ async def run_turn(
         )
     notes += "\n" + language_note(message, history)
 
+    # A tool that is rarely needed only invites mistakes, so it is offered when friends come up.
+    together = any(TOGETHER.search(m["text"]) for m in [*history[-2:], {"text": message}])
+    if together:
+        notes += (
+            "\n- To order together with friends, find the restaurant first, then call group_order with its id. Give "
+            "the link exactly as returned, and say each friend's own diet and allergies are checked and kept private."
+        )
     tools = [
         {
             "type": "function",
             "function": {"name": t.name, "description": t.description, "parameters": simple_schema(t.input_schema)},
         }
         for t in (await client.list_tools()).tools
-        if t.name != "place_order"
+        if t.name != "place_order" and (t.name != "group_order" or together)
     ]
     messages = [{"role": "system", "content": f"{PROMPT}\nNotes for this turn:\n{notes}"}]
     messages += [{"role": m["role"], "content": m["text"]} for m in history if m["text"]]
@@ -258,6 +271,8 @@ async def run_turn(
             async for part in stream_chat(messages, allowed):
                 if isinstance(part, Reply):
                     reply = part
+                elif isinstance(part, Discard):
+                    yield {"type": "discard", "text": part.text}
                 else:
                     yield {"type": "text", "text": part}
         except LLMError as e:
@@ -269,8 +284,9 @@ async def run_turn(
             yield {"type": "text", "text": turn.text}
             break
         usage = {"input": reply.input_tokens, "output": reply.output_tokens}
-        generation.update(output=reply.as_message(), usage_details=usage).end()
+        generation.update(output=reply.as_message(), model=reply.model, usage_details=usage).end()
         turn.llm_calls += 1
+        turn.models.add(reply.model)
         turn.input_tokens += reply.input_tokens
         turn.output_tokens += reply.output_tokens
         if not reply.tool_calls or not allowed:

@@ -3,6 +3,8 @@
 import asyncio
 import json
 import logging
+import re
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -12,6 +14,9 @@ from .config import settings
 
 log = logging.getLogger(__name__)
 FIRST_RETRY_SECONDS = 5
+ATTEMPTS = 5
+SILENCE_SECONDS = 12  # a healthy model starts answering in 1 to 3
+_resting: dict[str, float] = {}  # models in trouble, and when to try them again
 
 
 class LLMError(Exception):
@@ -26,6 +31,8 @@ class Reply:
     tool_calls: list[dict] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
+    model: str = ""
+    finished: bool = False  # a stream can end early without any error
 
     def as_message(self) -> dict:
         # Gemini rejects a message that has both tool calls and text, so tool calls win.
@@ -35,42 +42,80 @@ class Reply:
         return {"role": "assistant", "content": self.text}
 
 
-async def stream_chat(messages: list[dict], tools: list[dict]) -> AsyncIterator[str | Reply]:
-    """Yields pieces of text as they arrive, then one Reply."""
-    if not settings.llm_api_key:
+@dataclass
+class Discard:
+    """The stream broke off after this text. It will be asked again, so the text must be taken back."""
+
+    text: str
+
+
+async def stream_chat(messages: list[dict], tools: list[dict]) -> AsyncIterator[str | Discard | Reply]:
+    """Yields pieces of text as they arrive, then one Reply. If a model fails, the next one is asked."""
+    if not settings.llm_models:
         raise LLMError("Genie has no language model yet. Set LLM_API_KEY on the server.")
-    body = {
-        "model": settings.llm_model,
-        "messages": messages,
-        "stream": True,
-        "stream_options": {"include_usage": True},
-    }
+    body = {"stream": True, "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
-    headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
-    url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+    models = [m for m in settings.llm_models if _resting.get(m[2], 0) < time.monotonic()] or settings.llm_models
+    problem = ""
 
-    async with httpx2.AsyncClient(timeout=60) as http:
-        for attempt in range(4):
+    async with httpx2.AsyncClient(timeout=SILENCE_SECONDS) as http:
+        for attempt in range(ATTEMPTS):
+            if attempt and attempt % len(models) == 0:  # every model has failed, so give them a moment
+                await asyncio.sleep(FIRST_RETRY_SECONDS * 2 ** (attempt // len(models) - 1))
+            base_url, key, model = models[attempt % len(models)]
+            reply, headers = Reply(model=model), {"Authorization": f"Bearer {key}"}
+            request = {"model": model, "messages": messages_for(base_url, messages), **body}
             try:
-                async with http.stream("POST", url, json=body, headers=headers) as response:
+                async with http.stream(
+                    "POST", f"{base_url}/chat/completions", json=request, headers=headers
+                ) as response:
                     if response.status_code == 200:
-                        reply = Reply()
                         async for line in response.aiter_lines():
                             if text := read_line(line, reply):
                                 yield text
-                        yield reply
-                        return
-                    detail = (await response.aread()).decode(errors="replace")[:500]
+                        if reply.finished:
+                            yield reply
+                            return
+                        problem = "cut off"
+                    else:
+                        problem = str(response.status_code)
+                        detail = (await response.aread()).decode(errors="replace")
+                        log.warning("%s answered %s: %s", reply.model, problem, detail[:300])  # never shown to users
+                        if response.status_code in (429, 503):
+                            _resting[reply.model] = time.monotonic() + rest_seconds(detail)
+                        elif response.status_code < 500 and len(models) == 1:
+                            break  # asking again can't fix a bad request
             except httpx2.RequestError as e:
-                raise LLMError("The assistant's connection dropped. Please try again.") from e
-            if response.status_code not in (429, 500, 502, 503) or attempt == 3:
-                break
-            await asyncio.sleep(FIRST_RETRY_SECONDS * 2**attempt)  # 5, 10, 20 seconds
-    log.error("Model error %s: %s", response.status_code, detail)  # for the server log, never the user
-    if response.status_code == 429:
+                problem = "connection"
+                _resting[reply.model] = time.monotonic() + 60
+                log.warning("%s: %s", reply.model, type(e).__name__)
+            if reply.text:
+                yield Discard(reply.text)
+    log.error("No model answered. Last problem: %s", problem)
+    if problem == "429":
         raise LLMError("The assistant is busy right now. Please try again in a minute.")
+    if problem in ("connection", "cut off"):
+        raise LLMError("The assistant's connection dropped. Please try again.")
     raise LLMError("The assistant is not available right now.")
+
+
+def messages_for(base_url: str, messages: list[dict]) -> list[dict]:
+    """Gemini's signatures on tool calls mean nothing to another service, and some refuse unknown fields."""
+    if "openrouter.ai" not in base_url:
+        return messages
+    return [
+        {**m, "tool_calls": [{k: v for k, v in c.items() if k != "extra_content"} for c in m["tool_calls"]]}
+        if m.get("tool_calls")
+        else m
+        for m in messages
+    ]
+
+
+def rest_seconds(detail: str) -> float:
+    """How long to skip a model that is out of quota. Gemini says when to come back; look again within the hour."""
+    said = re.search(r'"retryDelay":\s*"(\d+)', detail)
+    return min(int(said[1]), 3600) if said else 30
 
 
 def read_line(line: str, reply: Reply) -> str:
@@ -84,6 +129,8 @@ def read_line(line: str, reply: Reply) -> str:
         reply.output_tokens = usage.get("total_tokens", 0) - reply.input_tokens
     if not chunk.get("choices"):
         return ""
+    if chunk["choices"][0].get("finish_reason") in ("stop", "tool_calls", "function_call"):
+        reply.finished = True
     delta = chunk["choices"][0].get("delta") or {}
     for part in delta.get("tool_calls") or []:
         add_tool_call_part(reply.tool_calls, part)

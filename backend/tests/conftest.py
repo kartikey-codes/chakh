@@ -11,6 +11,7 @@ import time
 
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tempfile.mkdtemp()}/test.db"
 os.environ["LANGFUSE_PUBLIC_KEY"] = os.environ["LANGFUSE_SECRET_KEY"] = ""
+os.environ["OPENROUTER_API_KEY"] = ""  # tests must never use a real key
 os.environ["EVAL_TOKENS_PER_MINUTE"] = "10000"
 
 import httpx

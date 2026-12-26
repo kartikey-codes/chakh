@@ -63,6 +63,8 @@ class Chat:
                 match event["type"]:
                     case "text":
                         turn["reply"] += event["text"]
+                    case "discard":
+                        turn["reply"] = turn["reply"].removesuffix(event["text"])
                     case "tool_call":
                         turn["tools"].append({"name": event["name"], "args": event["args"]})
                     case "tool_result":
