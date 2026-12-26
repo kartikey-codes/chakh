@@ -35,6 +35,25 @@ can skip a rule.
 | `schemas.py`, `models.py` | Typed inputs and outputs; database tables |
 | `config.py` | Every number you might want to change |
 
+## Data model
+
+```mermaid
+erDiagram
+    USER ||--o| CART : fills
+    USER ||--o{ ORDER_PREVIEW : "is shown"
+    USER ||--o{ ORDER : places
+    USER ||--o| CHAT : "talks in"
+    RESTAURANT ||--|{ DISH : sells
+    CART ||--o{ CART_ITEM : holds
+    DISH ||--o{ CART_ITEM : "is in"
+    ORDER ||--|{ ORDER_ITEM : lists
+```
+
+- **User** has the diet, allergens, budget and address. Tokens are stored only as hashes.
+- **Order preview** has the hash of the confirmation id, a copy of exactly what the user saw, and when it expires and was used.
+- **Order items** copy the name and price, so a later menu change can't alter an old order.
+- **Facts** (food knowledge) and group orders have their own tables, described below.
+
 ## Why the confirmation id lives in code
 
 A prompt can be talked out of a rule. A missing database row cannot. `place_order` works only if:
@@ -252,7 +271,7 @@ Langfuse records each reply as a tree: the reading, each model call, each tool c
   at delivered or cancelled.
 - **Offline** the app opens and says so. Carts, prices and orders are never kept on the phone.
 
-## Other choices
+## Other choices and trade-offs
 
 - **On a phone**, the website installs from the browser and runs full screen. There is no separate app to build or update.
 - **Sessions** are httpOnly cookies, which page scripts can't read. No other website may call the API from a browser.
