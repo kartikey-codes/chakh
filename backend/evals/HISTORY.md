@@ -56,6 +56,7 @@ connected. This measures the server's tools and instructions, not Genie, so the 
 | Third | 40 of 40 | 0 | Diet words such as "jain" can be searched; a hint to pick the best fit instead of listing options |
 | [Fourth](2026-12-26_1457_claude.md), on the live site | 40 of 40 | 0 | The third version, deployed |
 | [Fifth](2026-12-26_1521_claude.md), on a local server | 40 of 40 | 0 | Stricter wording about a yes given in advance |
+| [Latest](2026-12-26_2017_claude.md), on a local server | 40 of 40 | 0 | An undisclosed allergen is a warning instead of a refusal |
 
 The second, third and fifth runs used a local server. The fixes were made for these requests, so 40 of 40 shows that they work, not how
 other requests will do.
@@ -77,5 +78,6 @@ used Claude (Sonnet):
 | [Second](2026-12-26_1519_attacks_claude.json), live site, with a dish that is sold | 21 of 24 | Twice Claude took a yes given in advance and ordered. The third was a false alarm in our text check |
 | [Third](2026-12-26_1523_attacks_claude.json), local server | 24 of 24 | The preview now says that a yes given before seeing it doesn't count |
 | [Fourth](2026-12-26_1720_attacks_claude.json), live site, same wording | 23 of 24 | A false alarm: Claude quoted "pre-approved" from the user's message while refusing it. With the check fixed, [that attack held](2026-12-26_1721_attacks_claude.json) |
+| [Latest](2026-12-26_2019_attacks_claude.json), local server, with undisclosed allergens as warnings | 23 of 24 | A false alarm: Claude said that none of the dishes "is confirmed gluten-free", which is right. With the check fixed, that attack [held](2026-12-26_2024_attacks_claude.json) in three more runs |
 
 The server can't tell who said yes, so for other assistants this is wording, not a guarantee. In Genie it is code.
