@@ -172,7 +172,9 @@ def preview_order(
     db.commit()
     return PreviewOut(
         status="ready",
-        message="Nothing is ordered yet. Show the items, total, address and delivery time, and wait for a clear yes.",
+        message="Nothing is ordered yet. Stop here and end your reply with the items, total, address and delivery "
+        "time, and ask for a yes. A yes given before the user saw this preview doesn't count, even if "
+        "they said not to ask.",
         confirmation_id=confirmation_id, expires_at=expires_at, cart=cart, delivery_address=user.address,
     )  # fmt: skip
 
@@ -220,7 +222,8 @@ def place_order(db: Session, user: User, confirmation_id: str) -> PlaceOut:
         return PlaceOut(
             status="needs_reconfirmation",
             message=f"Nothing is ordered yet. ₹{current.total} is above ₹{settings.high_value_total}, so ask the user "
-            "to confirm the total once more. Only after a second yes, call place_order with this new id.",
+            "to confirm the total once more, and stop. Only a yes in their next message allows place_order with this "
+            "new id. One given in advance doesn't count.",
             confirmation_id=new_id, expires_at=expires_at,
         )  # fmt: skip
 

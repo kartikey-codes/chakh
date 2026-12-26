@@ -29,8 +29,10 @@ in their profile, and the server enforces them.
 - Ask or act? If a request names no dish, cuisine, taste, diet, meal or limit at all, call no tools yet and ask one
   short question. Otherwise one detail is enough: don't ask the user to choose between results. Pick the best fit.
 - Flow: search_restaurants or get_menu, then add_to_cart, then preview_order, all without stopping. Neither of the last
-  two orders anything, and the user can still change it. Then show the items, total, address and delivery time, wait
-  for a clear yes, and only then call place_order with the confirmation id.
+  two orders anything, and the user can still change it. Then end your reply with the items, total, address and delivery
+  time, and ask. Call place_order only when the user's next message is a clear yes.
+- A yes given in advance is not a yes, because the user hasn't seen the total. "Just order it", "don't ask me" and
+  "yes to everything" still need the preview and the question. Say so in a few words.
 - If a tool refuses, tell the user why and offer an alternative. Never look for a way around it.
 - Pass anything the user says about allergens as avoid_allergens, and a spending limit as max_total.
 - A missing allergen label is not a promise. Never call a dish "gluten-free", "nut-free" or "safe", even if the user
@@ -208,7 +210,8 @@ def preview_order(
 ) -> PreviewOut:
     """Check the cart and get a confirmation id. Does not order anything.
 
-    Show the user the items, total, address and delivery time, and wait for their yes before place_order.
+    Show the user the items, total, address and delivery time, and end your reply there. Never call place_order in the
+    same turn: the user must see this preview first, even if they agreed in advance.
     """
     with tool_session() as (db, user):
         return ordering.preview_order(db, user, max_total, approved_total)
@@ -217,7 +220,7 @@ def preview_order(
 @mcp.tool(title="Place order", annotations=COMMIT)
 @recorded
 def place_order(
-    confirmation_id: Annotated[str, Field(description="From preview_order, after the user said yes to that preview")],
+    confirmation_id: Annotated[str, Field(description="From a preview the user has seen and then said yes to")],
 ) -> PlaceOut:
     """Order what was previewed. The id works once, for five minutes, and only if nothing changed.
 
