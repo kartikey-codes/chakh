@@ -194,3 +194,27 @@ class GroupItem(Base):
     quantity: Mapped[int]
     shared: Mapped[bool]  # shared dishes must be safe for everyone, and everyone pays an equal part
     dish: Mapped[Dish] = relationship()
+
+
+class Fact(Base):
+    """One link in the food graph, such as papdi -usually_contains-> gluten. See knowledge.py."""
+
+    __tablename__ = "facts"
+    __table_args__ = (UniqueConstraint("subject", "predicate", "object"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject: Mapped[str]
+    predicate: Mapped[str]
+    object: Mapped[str]
+    source: Mapped[str] = mapped_column(default="")  # where this is written down
+    status: Mapped[str] = mapped_column(default="approved")  # approved, proposed or rejected
+    added_by: Mapped[str] = mapped_column(default="start")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+
+class UnknownWord(Base):
+    """A food word nobody has explained yet, collected from searches that found nothing."""
+
+    __tablename__ = "unknown_words"
+    word: Mapped[str] = mapped_column(primary_key=True)
+    times: Mapped[int] = mapped_column(default=1)
+    last_asked: Mapped[datetime] = mapped_column(UTCDateTime, default=now)

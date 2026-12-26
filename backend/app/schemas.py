@@ -98,6 +98,9 @@ class DishOut(BaseModel):
     eta_minutes: int | None = Field(description="Prep plus travel time; null if it can't be delivered to this user")
     orderable: bool
     not_orderable_reason: str | None = None
+    matched_because: str | None = Field(
+        None, description="Set when the dish answers the search by what it is, not by its name, such as 'is curry'"
+    )
 
 
 class RestaurantOut(BaseModel):

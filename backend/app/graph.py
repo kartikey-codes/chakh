@@ -1,45 +1,31 @@
 """Suggestions from a small knowledge graph: "something like paneer tikka", "my usual", "what goes at this hour?".
 
-The graph is built from data/triplets.jsonl. It only proposes and ranks. Every suggestion then passes the same exact
+The facts come from knowledge.py. The graph only proposes and ranks. Every suggestion then passes the same exact
 diet, allergen, closed and price checks as search, because a graph can miss a link and an allergy can't wait.
 """
 
 import re
 from collections import Counter
 from datetime import datetime
-from functools import cache
 from zoneinfo import ZoneInfo
 
-import networkx as nx
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from . import knowledge
 from .catalog import dish_out, get_dish, words
-from .evidence import base_name, facts
+from .knowledge import base_name
 from .models import Dish, Order, OrderItem, Restaurant, User
 from .rules import Refused, untracked_warning
 from .schemas import Suggestion, Suggestions
 
 # How much sharing each kind of fact says about two dishes being alike.
 WEIGHTS = {"made_with": 3.0, "is_a": 2.5, "cuisine": 1.5, "spice": 1.0, "eaten_at": 0.5}
-ABOUT_INGREDIENTS = {"often_has", "usually_contains", "source"}  # doubts about labels, used by evidence.py
-
-
-@cache
-def load_graph() -> nx.Graph:
-    """Dishes on one side, facts such as ('made_with', 'paneer') on the other."""
-    graph = nx.Graph()
-    for subject, predicate, value in facts():
-        if predicate in ABOUT_INGREDIENTS:
-            continue
-        graph.add_node(subject, dish=True)
-        graph.add_edge(subject, (predicate, value))
-    return graph
 
 
 def similar(name: str) -> dict[str, tuple[float, list[str]]]:
     """Other kinds of dish that share facts with this one: {name: (score, shared facts)}."""
-    graph, found = load_graph(), {}
+    graph, found = knowledge.current().graph, {}
     for fact in graph[name]:
         predicate, value = fact
         if predicate not in WEIGHTS:
@@ -61,7 +47,7 @@ def meal_now() -> str:
 def find_kind(text: str) -> str:
     """'paneer biryanis' -> 'Paneer Biryani'. Prefers the kind that matches most words."""
     wanted = set(words(text))
-    kinds = [n for n, d in load_graph().nodes(data=True) if d.get("dish")]
+    kinds = [n for n, d in knowledge.current().graph.nodes(data=True) if d.get("dish")]
     best = max(kinds, key=lambda k: (len(wanted & set(words(k))), -len(words(k))))
     if not wanted & set(words(best)):
         raise Refused("unknown_dish", f"No dish here is like '{text}'. Use search_restaurants instead.", 404)
@@ -99,7 +85,7 @@ def rank_kinds(db: Session, user: User, like: str | None) -> tuple[str, dict[str
         return "from past orders", ranked
 
     meal = meal_now()
-    graph = load_graph()
+    graph = knowledge.current().graph
     return f"popular for {meal}", {k: (1.0, f"good for {meal}") for k in graph[("eaten_at", meal)]}
 
 

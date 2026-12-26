@@ -4,12 +4,13 @@ import math
 import re
 from collections import Counter
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from . import knowledge
 from .config import settings
-from .evidence import base_name, doubts
-from .models import Dish, Restaurant, User
+from .knowledge import base_name
+from .models import Dish, Restaurant, UnknownWord, User, now
 from .rules import Refused, dish_problem, untracked_warning
 from .schemas import DishOut, Menu, RestaurantMatch, RestaurantOut, SearchResult
 
@@ -50,15 +51,16 @@ def order_problem(dish: Dish, user: User, avoid: list[str]) -> tuple[str, str] |
     return None
 
 
-def dish_out(dish: Dish, user: User, avoid: list[str]) -> DishOut:
+def dish_out(dish: Dish, user: User, avoid: list[str], because: str | None = None) -> DishOut:
+    facts = knowledge.current()
     problem = order_problem(dish, user, avoid)
     in_area = dish.restaurant.city == user.city
     return DishOut(
         dish_id=dish.id, name=dish.name, price=dish.price, veg_type=dish.veg_type,
         jain_friendly=dish.jain_friendly, spice_level=dish.spice_level, allergens=dish.allergens,
-        unconfirmed=[f"{d.allergen}: {d.because}" for d in doubts(dish.name, dish.allergens)], rating=dish.rating,
+        unconfirmed=[f"{d.allergen}: {d.because}" for d in facts.doubts(dish.name, dish.allergens)], rating=dish.rating,
         eta_minutes=dish.prep_minutes + travel_minutes(dish.restaurant, user) if in_area else None,
-        orderable=problem is None, not_orderable_reason=problem[1] if problem else None,
+        orderable=problem is None, not_orderable_reason=problem[1] if problem else None, matched_because=because,
     )  # fmt: skip
 
 
@@ -68,26 +70,41 @@ def words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in found if w not in FILLER]
 
 
-def matches(query: list[str], dish: Dish) -> bool:
-    r = dish.restaurant
+def match(query: list[str], dish: Dish) -> str | None:
+    """Why this dish answers the query, or None. "" means every word is in its name, restaurant or cuisine.
+
+    Any other word is looked up in the graph, so "curry" finds Rogan Josh and "nashta" finds Idli Sambar.
+    """
+    r, reasons = dish.restaurant, []
     have = set(words(f"{dish.name} {r.name} {r.cuisine}"))
-    return all(w in have for w in query)
+    if dish.jain_friendly:
+        have.add("jain")
+    if dish.veg_type == "veg":
+        have |= {"veg", "vegetarian", "shakahari"}
+    for word in query:
+        if word not in have:
+            reason = knowledge.current().kinds_for(word).get(base_name(dish.name))
+            if reason is None:
+                return None
+            reasons.append(reason)
+    return " and ".join(dict.fromkeys(reasons))
 
 
 def filter_dishes(
     dishes: list[Dish], query: str | None, veg_only: bool, max_price: int | None,
     min_spice: int | None, max_spice: int | None,
-) -> list[Dish]:  # fmt: skip
+) -> dict[Dish, str]:  # fmt: skip
+    """The dishes that fit, each with why the graph found it. The reason is empty if the name says it already."""
     wanted = words(query or "")
-    return [
-        d
+    return {
+        d: why
         for d in dishes
-        if matches(wanted, d)
+        if (why := match(wanted, d)) is not None
         and (not veg_only or d.veg_type == "veg")
         and (max_price is None or d.price <= max_price)
         and (min_spice is None or d.spice_level >= min_spice)
         and (max_spice is None or d.spice_level <= max_spice)
-    ]
+    }
 
 
 def search(
@@ -117,7 +134,8 @@ def search(
         if min_rating is not None and r.rating < min_rating:
             continue
         travel, safe = travel_minutes(r, user), []
-        for d in filter_dishes(r.dishes, query, veg_only, max_price, min_spice, max_spice):
+        why = filter_dishes(r.dishes, query, veg_only, max_price, min_spice, max_spice)
+        for d in why:
             if max_eta_minutes is not None and d.prep_minutes + travel > max_eta_minutes:
                 continue
             if problem := dish_problem(d, user.diet, avoid):
@@ -127,13 +145,16 @@ def search(
             else:
                 safe.append(d)
         if safe:
-            safe.sort(key=lambda d: (d.price, -d.rating) if sort_by == "price" else (-d.rating, d.price))
+            # A dish with the words in its name comes before one the graph found.
+            safe.sort(
+                key=lambda d: (bool(why[d]), *((d.price, -d.rating) if sort_by == "price" else (-d.rating, d.price)))
+            )
             found.append(
                 RestaurantMatch(
                     **restaurant_out(r, user),
                     eta_minutes=travel + min(d.prep_minutes for d in safe),
                     matching_dish_count=len(safe),
-                    top_dishes=[dish_out(d, user, avoid) for d in safe[:4]],
+                    top_dishes=[dish_out(d, user, avoid, why[d] or None) for d in safe[:4]],
                 )
             )
 
@@ -142,13 +163,38 @@ def search(
         "price": lambda m: (m.top_dishes[0].price, -m.rating),
         "eta": lambda m: (m.eta_minutes, -m.rating),
     }
-    found.sort(key=sort_keys[sort_by])
+    found.sort(key=lambda m: (m.top_dishes[0].matched_because is not None, *sort_keys[sort_by](m)))
     if not found and hidden:
         notes.append("Dishes matched, but none can be offered here. Say why, and offer another dish or cuisine.")
     elif not found:
+        remember_unknown_words(db, query, rows)
+        if len(set(words(query or ""))) > 1:
+            notes.append("No dish fits every word of the search. Try again with only the most important one.")
         notes.append("Nothing matched. Try fewer filters, and tell the user which one you relaxed.")
     notes += list(unsure.values())[:3]
     return SearchResult(restaurants=found[:limit], total_restaurants=len(found), hidden_unsafe=hidden, notes=notes)
+
+
+def remember_unknown_words(db: Session, query: str | None, rows: list[Restaurant]) -> None:
+    """A word that means nothing to us is worth learning. knowledge.py says how it becomes a fact."""
+    facts = knowledge.current()
+    names = {w for r in rows for d in r.dishes for w in words(f"{d.name} {r.name} {r.cuisine}")}
+    if db.scalar(select(func.count()).select_from(UnknownWord)) >= 500:
+        return  # nobody can fill the database by searching for nonsense
+    for word in set(words(query or "")) - names:
+        if (
+            len(word) < 3
+            or word.isdigit()
+            or facts.kinds_for(word)
+            or word in facts.allergen_words
+            or word in ("jain", "veg", "vegetarian")
+        ):
+            continue
+        if row := db.get(UnknownWord, word[:40]):
+            row.times, row.last_asked = row.times + 1, now()
+        else:
+            db.add(UnknownWord(word=word[:40]))
+    db.commit()
 
 
 def get_restaurant(db: Session, restaurant_id: str) -> Restaurant:
@@ -171,9 +217,8 @@ def menu(
     max_spice: int | None = None, orderable_only: bool = False,
 ) -> Menu:  # fmt: skip
     r = get_restaurant(db, restaurant_id)
-    dishes = [
-        dish_out(d, user, avoid) for d in filter_dishes(r.dishes, query, veg_only, max_price, min_spice, max_spice)
-    ]
+    why = filter_dishes(r.dishes, query, veg_only, max_price, min_spice, max_spice)
+    dishes = [dish_out(d, user, avoid, reason or None) for d, reason in why.items()]
     if orderable_only:
         dishes = [d for d in dishes if d.orderable]
     return Menu(restaurant=restaurant_out(r, user), dishes=dishes, notes=untracked_warning(avoid))

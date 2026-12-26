@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app.evidence import base_name, doubts
+from app.knowledge import base_name, current
 from app.models import Dish
 from app.rules import (
     allergens_said,
@@ -68,10 +68,10 @@ def test_a_missing_label_is_explained():
 
 
 def test_doubts_name_a_source_and_never_repeat_a_label():
-    unsure = {base_name(d.name) for d in DISHES if doubts(d.name, d.allergens)}
+    unsure = {base_name(d.name) for d in DISHES if current().doubts(d.name, d.allergens)}
     assert unsure == UNSURE_ABOUT_GLUTEN
     for dish in DISHES:
-        for doubt in doubts(dish.name, dish.allergens):
+        for doubt in current().doubts(dish.name, dish.allergens):
             assert doubt.source.startswith("https://") and doubt.allergen not in dish.allergens
 
 
